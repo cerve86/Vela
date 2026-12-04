@@ -14,6 +14,7 @@ import {
 } from '@expo-google-fonts/plus-jakarta-sans';
 import { SessionProvider, useSession } from '@/lib/session';
 import { useHealthAutoSync } from '@/lib/healthSync';
+import { useAppleWatchAutoSync } from '@/lib/appleWatch';
 import { onboardingDismissed } from '@/lib/onboardingLocal';
 import { palette } from '@vela/shared/tokens';
 
@@ -39,6 +40,8 @@ function Gate() {
   // arms itself only once there is a consented client, so it cannot fire on the sign-in
   // or consent screens.
   useHealthAutoSync();
+  // Her coming week on her Apple Watch, when she has turned it on in Profile. Same gate.
+  useAppleWatchAutoSync();
 
   const route = segments[0] ?? '';
   const onSignIn = route === 'sign-in';

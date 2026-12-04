@@ -12,6 +12,7 @@ import { useCoach } from '@/lib/data';
 import { ConnectionsCard } from '@/components/connections';
 import { supabase } from '@/lib/supabase';
 import { useSession } from '@/lib/session';
+import { clearWatchForSignOut, stopWatch } from '@/lib/appleWatch';
 
 /**
  * Account deletion and data export are here from Phase 1, not bolted on at the end:
@@ -79,6 +80,7 @@ export default function ProfileScreen() {
       return;
     }
     // The auth row is gone; clearing the local session sends the gate back to sign-in.
+    await stopWatch();
     await signOut(supabase);
     await refresh();
   }
@@ -315,6 +317,7 @@ export default function ProfileScreen() {
         <Card title="Session">
           <Pressable
             onPress={async () => {
+              await clearWatchForSignOut();
               await signOut(supabase);
               await refresh();
             }}

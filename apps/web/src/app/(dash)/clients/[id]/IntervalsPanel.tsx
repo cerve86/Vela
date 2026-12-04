@@ -396,7 +396,9 @@ function SessionsToWatch({
       )}
       <p className="mt-2 text-xs ink-3">
         intervals.icu passes the coming week to a Garmin, Coros or Suunto once she has switched on
-        planned workouts (step 3 of her guide). Polar and Apple Watch don&apos;t take them.
+        planned workouts (step 3 of her guide). Polar doesn&apos;t take them. An Apple Watch gets
+        them from the Vela iPhone app instead: she turns on Apple Watch in Profile, and her zones
+        here set the heart-rate and pace targets.
       </p>
       {notice && (
         <p
