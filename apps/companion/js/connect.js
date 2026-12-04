@@ -174,6 +174,7 @@ function conStepMarkup(step) {
           "<li><p>Switch on automatic sync for your workouts and your health readings: <b>HRV, resting heart rate and sleep</b>.</p></li>" +
           "</ol>" +
           '<p class="inset con-note"><b>Already have the Vela app?</b> It reads your Apple Watch through Apple Health, so your morning readings reach Vela without HealthFit. You can skip to the next step.</p>' +
+          '<p class="inset con-note"><b>Your sessions on the watch</b> come from the Vela app too: turn on <b>Apple Watch</b> in its Profile, and each run waits in the Workout app on its day, with the pace and heart rate to hold.</p>' +
           conNav();
       }
       const wellness = dev && dev.wellness !== false;

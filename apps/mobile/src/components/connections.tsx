@@ -1,10 +1,20 @@
-import { useEffect, useState } from 'react';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { Alert, Pressable, Text, View } from 'react-native';
 import { Body, Button, Card } from '@/components/kit';
 import { useTheme } from '@/theme';
 import { celebrate } from '@/lib/mascot';
 import { useMetrics } from '@/lib/data';
+import {
+  isWatchOn,
+  lastWatchSync,
+  startWatch,
+  stopWatch,
+  syncWatch,
+  watchAvailability,
+  type WatchAvailability,
+  type WatchLastSync,
+} from '@/lib/appleWatch';
 import {
   connectStrava,
   disconnectStrava,
@@ -100,6 +110,8 @@ export function ConnectionsCard() {
         <AppleHealthRow />
 
         <View style={{ height: 1, backgroundColor: t.border }} />
+
+        <AppleWatchRow divider={<View style={{ height: 1, backgroundColor: t.border }} />} />
 
         <View>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
@@ -260,6 +272,198 @@ function AppleHealthRow() {
       </View>
     </View>
   );
+}
+
+/**
+ * Apple Watch: her sessions in the watch's Workout app, with the pace and heart rate to
+ * hold in each part. Shown only on an iPhone whose Vela can reach a watch; on iOS 16 it
+ * says what it needs.
+ */
+function AppleWatchRow({ divider }: { divider: ReactNode }) {
+  const t = useTheme();
+  const [availability, setAvailability] = useState<WatchAvailability | null>(null);
+  const [on, setOn] = useState(false);
+  const [last, setLast] = useState<WatchLastSync | null>(null);
+  const [busy, setBusy] = useState<'start' | 'sync' | 'stop' | null>(null);
+
+  const load = useCallback(async () => {
+    const [a, isOn, l] = await Promise.all([watchAvailability(), isWatchOn(), lastWatchSync()]);
+    setAvailability(a);
+    setOn(isOn);
+    setLast(l);
+  }, []);
+
+  // On every visit to Profile: the app may have synced in the background since.
+  useFocusEffect(
+    useCallback(() => {
+      void load();
+    }, [load]),
+  );
+
+  // Android, Expo Go, or an older binary under an update: nothing to offer.
+  if (
+    !availability ||
+    (availability.kind === 'unavailable' &&
+      (availability.why === 'platform' || availability.why === 'build'))
+  )
+    return null;
+
+  const ready = availability.kind === 'ready';
+  const allowed = ready && availability.status.authorization === 'authorized';
+
+  async function onStart() {
+    setBusy('start');
+    const res = await startWatch();
+    setBusy(null);
+    await load();
+    if (!res.ok) Alert.alert('Apple Watch', res.error);
+    else
+      Alert.alert(
+        'On your Apple Watch',
+        res.last.onWatch === 0
+          ? 'Nothing to send in the coming week. New sessions follow when you open Vela.'
+          : `${countWords(res.last.onWatch)} in the Workout app on your watch. Scroll down to Vela, and start the day's session there.`,
+      );
+  }
+
+  async function onSync() {
+    setBusy('sync');
+    const res = await syncWatch();
+    setBusy(null);
+    await load();
+    if (!res.ok) Alert.alert('Could not update your watch', res.error);
+  }
+
+  function onStop() {
+    Alert.alert('Turn off Apple Watch?', 'Vela’s sessions come off your watch.', [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Turn off',
+        style: 'destructive',
+        onPress: async () => {
+          setBusy('stop');
+          await stopWatch();
+          setBusy(null);
+          await load();
+        },
+      },
+    ]);
+  }
+
+  let text: string;
+  if (!ready)
+    text =
+      availability.why === 'ios'
+        ? 'Sending sessions to an Apple Watch needs iOS 17 or later on this iPhone.'
+        : 'This iPhone cannot send sessions to an Apple Watch.';
+  else if (!on)
+    text =
+      'Your runs on your Apple Watch, with the pace and heart rate to hold in each part. They wait in the Workout app on their day.';
+  else if (!allowed)
+    text =
+      'Vela can no longer send workouts to your watch. Allow it again in your iPhone’s Settings app, then tap Try again.';
+  else if (!last) text = 'On. Your sessions are on their way to your watch.';
+  else
+    text =
+      (last.onWatch === 0
+        ? 'Nothing for the watch in the coming week.'
+        : `${countWords(last.onWatch)} for the coming week in the Workout app on your watch, under Vela.`) +
+      (last.planned > last.onWatch
+        ? ' Apple lets an app keep only a few at a time, so the rest follow as the week goes on.'
+        : '');
+
+  const notes: string[] = [];
+  if (ready && on && allowed && last) {
+    if (last.dropped.length)
+      notes.push(
+        `Left off on the watch: ${last.dropped.slice(0, 3).join(', ')}${last.dropped.length > 3 ? '…' : ''}. These need your zones from intervals.icu.`,
+      );
+    else if (last.zones === 'watch' && last.onWatch > 0)
+      notes.push('Heart-rate zones are your watch’s own.');
+    if (last.unguided > 0 && last.onWatch > 0)
+      notes.push(
+        `${countWords(last.unguided)} without steps from your physio: timed only, no pace or heart rate.`,
+      );
+    notes.push(`Updated ${sinceMinutes(last.at)}. New changes reach the watch when you open Vela.`);
+  }
+
+  return (
+    <>
+      <View>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <View
+            style={{
+              width: 8,
+              height: 8,
+              borderRadius: 4,
+              backgroundColor: on && allowed ? t.status.good : t.textMuted,
+            }}
+          />
+          <Body size={15} weight="medium" style={{ flex: 1 }}>
+            Apple Watch
+          </Body>
+        </View>
+        <Body size={13} color={t.textSecondary} style={{ marginTop: 4, lineHeight: 18 }}>
+          {text}
+        </Body>
+        {notes.length > 0 && (
+          <Body size={12} color={t.textMuted} style={{ marginTop: 6, lineHeight: 17 }}>
+            {notes.join('\n')}
+          </Body>
+        )}
+        {ready && (
+          <View style={{ marginTop: 12 }}>
+            {!on ? (
+              <Button
+                label={busy === 'start' ? 'Sending…' : 'Send my runs to Apple Watch'}
+                onPress={onStart}
+                disabled={busy !== null}
+              />
+            ) : (
+              <View style={{ flexDirection: 'row', gap: 8 }}>
+                <View style={{ flex: 1 }}>
+                  <Button
+                    label={
+                      busy === 'sync' || busy === 'start'
+                        ? 'Updating…'
+                        : allowed
+                          ? 'Update now'
+                          : 'Try again'
+                    }
+                    variant="secondary"
+                    onPress={allowed ? onSync : onStart}
+                    disabled={busy !== null}
+                  />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Button
+                    label={busy === 'stop' ? '…' : 'Turn off'}
+                    variant="secondary"
+                    onPress={onStop}
+                    disabled={busy !== null}
+                  />
+                </View>
+              </View>
+            )}
+          </View>
+        )}
+      </View>
+      {divider}
+    </>
+  );
+}
+
+function countWords(n: number): string {
+  return `${n} ${n === 1 ? 'session' : 'sessions'}`;
+}
+
+function sinceMinutes(at: number): string {
+  const min = Math.floor((Date.now() - at) / 60_000);
+  if (min < 1) return 'just now';
+  if (min < 60) return `${min} min ago`;
+  const h = Math.floor(min / 60);
+  if (h < 24) return `${h} h ago`;
+  return sinceWords(new Date(at).toISOString());
 }
 
 function sinceWords(iso: string | null): string {

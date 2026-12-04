@@ -101,7 +101,7 @@ intervals.icu: Vela is where the plan lives, intervals.icu hands it to the watch
    updates her calendar once it is saved. "Stop sending" takes the upcoming ones off.
 3. **Her watch**: intervals.icu passes the coming week to a Garmin, Coros or Suunto once
    she has switched on uploading planned workouts in its connection (step 3 of her guide).
-   Polar and Apple Watch don't take planned workouts.
+   Polar doesn't take planned workouts; an Apple Watch gets them another way (below).
 
 What arrives: a run whose day has **watch steps** becomes a structured workout (warm-up,
 intervals, targets). Write them in intervals.icu workout text — one step per line,
@@ -111,6 +111,20 @@ need her threshold pace set in intervals.icu. Claude writes them from the day's
 prescription, and the builder shows and edits them under the day's notes. Everything else
 goes as a workout with the day's notes and movements as text; intervals.icu cannot send
 sets and reps to a watch, so strength stays ticked off in Vela.
+
+**Apple Watch** doesn't take planned workouts from intervals.icu, so the Vela iPhone app
+puts them there itself, with Apple's WorkoutKit. She turns on **Apple Watch** in Profile
+(iOS 17 or later); the app then asks the portal for her coming week
+(`GET /api/app/watch-workouts`) whenever it opens, and schedules each run, ride, walk or
+hike in the watch's Workout app on its day. The same watch steps become the warm-up,
+work and recovery blocks and cool-down, with each target as an alert: zones and
+percentages turn into her own bpm and paces from her intervals.icu Run (or Ride) settings
+when she is linked; without them a plain `Z2 HR` uses the watch's own zone 2 and other
+relative targets are left off, and the app tells her which. A run with no steps goes as one
+timed step from the notes ("45 min"). Apple caps how many workouts one app keeps on the
+watch, so the soonest go first. This needs no intervals.icu sending, and works alongside
+it. The conversion is `watchPlanFor` in `packages/shared/src/appleWorkout.ts` (tested), the
+scheduling `apps/mobile/modules/vela-watch` (Swift) and `apps/mobile/src/lib/appleWatch.ts`.
 
 The writes use the coach's intervals.icu key (`INTERVALS_API_KEY` on Vercel), server-side.
 `intervals_events` records which event holds which session, so changes update in place;

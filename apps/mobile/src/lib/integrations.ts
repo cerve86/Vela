@@ -21,7 +21,7 @@ export const PORTAL_URL = (
   process.env.EXPO_PUBLIC_PORTAL_URL ?? 'https://www.vela-coaching.com'
 ).replace(/\/+$/, '');
 
-async function portal<T>(
+export async function portal<T>(
   path: string,
   init: RequestInit = {},
 ): Promise<{ ok: boolean; status: number; body: T }> {
