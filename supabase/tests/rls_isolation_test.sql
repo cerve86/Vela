@@ -11,7 +11,7 @@
 begin;
 
 select
-  plan (262);
+  plan (273);
 
 -- Fixtures -----------------------------------------------------------------
 -- Token columns must be '' rather than NULL or GoTrue cannot scan the row.
@@ -2659,6 +2659,89 @@ select is (
   (select count(*) from public.clients where threshold_hr is not null),
   0::bigint,
   'nor can another athlete read them'
+);
+
+reset role;
+
+-- The data export, complete (5 December 2026) -------------------------------------
+-- Everything about her, the flags she can't otherwise read included; nothing of anyone
+-- else's; no keys; and only for someone signed in.
+select set_config('test.f1_flags', (select count(*)::text from public.coach_flags where client_id = '00000000-0000-4000-8000-0000000000f1'), true);
+select set_config('test.f1_metrics', (select count(*)::text from public.metrics where client_id = '00000000-0000-4000-8000-0000000000f1'), true);
+select set_config('test.f1_messages', (select count(*)::text from public.messages where client_id = '00000000-0000-4000-8000-0000000000f1'), true);
+
+set local role authenticated;
+set local request.jwt.claim.sub = '00000000-0000-4000-8000-0000000000c1';
+
+select is (
+  public.export_my_data () #>> '{profile,id}',
+  '00000000-0000-4000-8000-0000000000c1',
+  'the export has her own profile, not her coach''s'
+);
+
+select is (
+  public.export_my_data () #>> '{client,id}',
+  '00000000-0000-4000-8000-0000000000f1',
+  'and her own record'
+);
+
+select ok (
+  jsonb_array_length(public.export_my_data () -> 'coachFlags') > 0,
+  'it has the flags her answers raised'
+);
+
+select is (
+  jsonb_array_length(public.export_my_data () -> 'coachFlags')::text,
+  current_setting('test.f1_flags'),
+  'all of them, though she cannot read them otherwise'
+);
+
+select is (
+  jsonb_array_length(public.export_my_data () -> 'measurements')::text,
+  current_setting('test.f1_metrics'),
+  'every measurement'
+);
+
+select is (
+  jsonb_array_length(public.export_my_data () -> 'messages')::text,
+  current_setting('test.f1_messages'),
+  'every message'
+);
+
+select is (
+  public.export_my_data () #>> '{strava,athlete_id}',
+  '1001',
+  'her Strava link'
+);
+
+select ok (
+  public.export_my_data ()::text not like '%refresh_token%'
+    and public.export_my_data ()::text not like '%access_token%'
+    and public.export_my_data ()::text not like '%"token"%',
+  'but not the keys to Strava or her calendar feed'
+);
+
+set local request.jwt.claim.sub = '00000000-0000-4000-8000-0000000000c2';
+
+select is (
+  public.export_my_data () #>> '{client,id}',
+  '00000000-0000-4000-8000-0000000000f2',
+  'another athlete''s export is her own'
+);
+
+select ok (
+  public.export_my_data ()::text not like '%00000000-0000-4000-8000-0000000000f1%',
+  'with nothing of the first athlete''s in it'
+);
+
+reset role;
+set local role anon;
+
+select throws_ok (
+  'select public.export_my_data ()',
+  '42501',
+  null,
+  'and nobody signed out can call it'
 );
 
 reset role;

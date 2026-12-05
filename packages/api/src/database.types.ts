@@ -2387,6 +2387,7 @@ export type Database = {
       }
       delete_my_account: { Args: never; Returns: undefined }
       ensure_calendar_token: { Args: { p_rotate?: boolean }; Returns: string }
+      export_my_data: { Args: never; Returns: Json }
       get_session_plan: {
         Args: { p_session_id: string }
         Returns: {
