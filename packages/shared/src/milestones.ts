@@ -1,12 +1,13 @@
 /**
- * Milestones — the three things worth noticing, derived from what actually happened.
+ * Milestones — the things worth noticing, derived from what actually happened.
  *
  * These are not badges handed out for opening the app. Each one is a claim about the
  * training record, so each is computed from the record rather than stored: nothing here can
  * drift out of sync with the sessions and meals it describes, and nothing can be awarded by
  * a bug in a write path. Recomputing is cheap and the truth is always the data.
  *
- * Deliberately three, and deliberately not scored. A list that grows every week turns into a
+ * Deliberately few (three, or two for a client without a food log), and deliberately not
+ * scored. A list that grows every week turns into a
  * scoreboard, and a scoreboard is the wrong instrument for someone rebuilding after a birth
  * — the point is to notice a good week, not to rank it.
  *
@@ -36,6 +37,12 @@ export interface MilestoneInput {
   sessions: { scheduledDate: string; status: string; painAfter: number | null }[];
   /** Distinct ISO days on which at least one meal was logged. Order does not matter. */
   fuelDays: string[];
+  /**
+   * Whether she keeps a food log at all: her physio turned calorie tracking on and she is
+   * not flagged for restrictive patterns. Without one the fuel milestone is not shown —
+   * a goal she has no way to reach, and for a client at risk a nudge to log every day.
+   */
+  foodLog: boolean;
   /** Today, as a local YYYY-MM-DD. */
   today: string;
 }
@@ -49,7 +56,9 @@ export const PAIN_CEILING = 3;
 export const RECENT_DAYS = 7;
 
 export function deriveMilestones(input: MilestoneInput): Milestone[] {
-  return [firstFullWeek(input), fuelWeek(input), painUnderThree(input)];
+  return input.foodLog
+    ? [firstFullWeek(input), fuelWeek(input), painUnderThree(input)]
+    : [firstFullWeek(input), painUnderThree(input)];
 }
 
 /** Whether any milestone was earned recently enough to be worth a dot on the tab. */
@@ -132,14 +141,35 @@ function firstFullWeek(input: MilestoneInput): Milestone {
 /**
  * Fuel logged seven days — consecutive days with at least one meal on them.
  *
- * The run is counted back from today, and from yesterday if today is still empty. Without
- * that second start a six-day streak reads as zero every morning until breakfast is logged,
- * which is precisely when someone would look at it and conclude the streak had broken.
+ * Earned by the first run of seven anywhere in the record, and kept: a missed day later
+ * does not take it back. It used to be recounted from today every time, so one quiet
+ * Sunday withdrew a milestone she had earned, which is a streak that punishes absence, and
+ * the wrong instrument for a population where eating less is the risk.
+ *
+ * Until then the label counts the run under way, back from today, or from yesterday when
+ * today is still empty: without that second start a six-day run reads as zero every
+ * morning until breakfast is logged.
  */
 function fuelWeek(input: MilestoneInput): Milestone {
   const days = new Set(input.fuelDays);
-  const from = days.has(input.today) ? input.today : shiftIso(input.today, -1);
 
+  // The first day that closes a run of FUEL_TARGET, in date order.
+  for (const day of [...days].sort()) {
+    let run = 1;
+    while (run < FUEL_TARGET && days.has(shiftIso(day, -run))) run += 1;
+    if (run >= FUEL_TARGET) {
+      return {
+        key: 'fuel-week',
+        title: 'Fuel logged seven days',
+        character: 'star',
+        earned: true,
+        earnedOn: day,
+        label: 'Earned',
+      };
+    }
+  }
+
+  const from = days.has(input.today) ? input.today : shiftIso(input.today, -1);
   let run = 0;
   let cursor = from;
   while (days.has(cursor) && run < FUEL_TARGET) {
@@ -147,16 +177,13 @@ function fuelWeek(input: MilestoneInput): Milestone {
     cursor = shiftIso(cursor, -1);
   }
 
-  const earned = run >= FUEL_TARGET;
-
   return {
     key: 'fuel-week',
     title: 'Fuel logged seven days',
     character: 'star',
-    earned,
-    // The streak's final day, which is where it was reached rather than when it started.
-    earnedOn: earned ? from : null,
-    label: earned ? 'Earned' : run === 0 ? 'Not started' : `Day ${run} of ${FUEL_TARGET}`,
+    earned: false,
+    earnedOn: null,
+    label: run === 0 ? 'Not started' : `Day ${run} of ${FUEL_TARGET}`,
   };
 }
 
