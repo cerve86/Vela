@@ -8,14 +8,13 @@ import { useTheme } from '@/theme';
  *
  * The sentence is built from the week so far and the goal she gave, so it reads as a
  * question about her rather than a prompt about the app. The button leads to the daily
- * read, which is where the answer is recorded.
+ * check-in (app/checkin.tsx), the same four questions as the companion's.
  */
 export function CheckInCard({
   completed,
   due,
   goal,
   hasWrittenPlan = false,
-  allLogged,
   readGiven,
   wellnessDue = false,
 }: {
@@ -24,9 +23,9 @@ export function CheckInCard({
   goal: string | null;
   /** On a written programme or a weekly plan, "no sessions" is not "a quiet week". */
   hasWrittenPlan?: boolean;
-  allLogged: boolean;
+  /** She has checked in today, here or in the companion. */
   readGiven: boolean;
-  /** This week's four wellness questions are not answered yet. */
+  /** This week's wellness questions are not answered yet. */
   wellnessDue?: boolean;
 }) {
   const t = useTheme();
@@ -53,7 +52,7 @@ export function CheckInCard({
         </Body>
         {readGiven && (
           <Body size={11} color={t.textMuted} style={{ marginLeft: 'auto' }}>
-            {allLogged ? 'All three reads in' : 'Read given'}
+            Checked in today
           </Body>
         )}
       </View>
@@ -69,7 +68,7 @@ export function CheckInCard({
         {week} {ask}
       </Text>
       <Pressable
-        onPress={() => router.push('/mood')}
+        onPress={() => router.push('/checkin')}
         accessibilityRole="button"
         style={({ pressed }) => ({
           marginTop: 16,
@@ -99,7 +98,7 @@ export function CheckInCard({
           })}
         >
           <Text style={{ fontFamily: t.font.displaySemi, fontSize: 15, color: '#7C3AED' }}>
-            This week&apos;s four questions →
+            This week&apos;s questions →
           </Text>
         </Pressable>
       )}

@@ -374,6 +374,7 @@ export default async function ClientOverview({ params }: { params: Promise<{ id:
   }));
 
   const latestRead = reads.at(-1) ?? null;
+  const checkedInDays = new Set(reads.map((r) => r.readOn)).size;
   const readinessPoints: Point[] = dateWindow(7).map((d) => {
     const ofDay = reads.filter((r) => r.readOn === d);
     return { x: d, y: ofDay.length ? ofDay[ofDay.length - 1]!.readiness : null };
@@ -665,16 +666,21 @@ export default async function ClientOverview({ params }: { params: Promise<{ id:
           captionColor={latestRead ? readinessColor(latestRead.readiness) : undefined}
           trend={{ points: readinessPoints, color: 'var(--series-5)', domain: [0, 4] }}
         />
+        {/*
+          One check-in a day now, in the app or the companion (packages/shared checkin.ts),
+          where there used to be three reads. A second check-in the same day (an update)
+          still writes a read, so this counts days, not reads.
+        */}
         <Reading
           size="full"
-          label="Reads logged"
-          value={String(reads.length)}
-          unit="of 21"
-          bar={<FillBar ratio={reads.length / 21} color="var(--series-5)" />}
+          label="Days checked in"
+          value={String(checkedInDays)}
+          unit="of 7"
+          bar={<FillBar ratio={checkedInDays / 7} color="var(--series-5)" />}
           caption={
-            reads.length === 0
-              ? 'Morning, midday and evening'
-              : `${Math.round((reads.length / 21) * 100)}% of the week's reads`
+            checkedInDays === 0
+              ? 'One check-in a day, in the app or the companion'
+              : `${Math.round((checkedInDays / 7) * 100)}% of the week`
           }
         />
         <Reading
