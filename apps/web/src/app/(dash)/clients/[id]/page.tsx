@@ -765,6 +765,20 @@ export default async function ClientOverview({ params }: { params: Promise<{ id:
           )}
         </Card>
       </div>
+
+      <Card title="Her data">
+        <p className="text-sm ink-2">
+          Everything Vela holds about her, as one file: the same as Export my data in her app. For
+          when she asks your practice for a copy. Each download is recorded.
+        </p>
+        <a
+          href={`/api/clients/${id}/export.json`}
+          download
+          className="mt-3 inline-block text-sm font-medium underline"
+        >
+          Download her data (JSON)
+        </a>
+      </Card>
     </div>
   );
 }
