@@ -36,7 +36,7 @@ const _fuelDayOf = (type) => (/^(long|quality|double)/.test(type) ? "demanding" 
 /* ---- Fuel for the work required: carbs follow the session coming up, not only today's.
    A rest or easy day before a long or KEY run is a top-up day. ---- */
 // The coach's sign-off switch for all of it: false takes the top-up day, its picker option,
-// its plate bar, its guide section and Today's line away, and nothing else.
+// its plate bar and its guide section away, and nothing else.
 const FUEL_TOPUP = true;
 // The day after a YYYY-MM-DD, by calendar arithmetic (no time zone or clock change can
 // shift it).
@@ -84,7 +84,7 @@ function fuelTopUp(sessions, todayYmd) {
   });
   return best;
 }
-// intervals.icu calendar events in the shape fuelTopUp reads, as Today reads them:
+// intervals.icu calendar events in the shape fuelTopUp reads:
 // workouts and races, not notes. A run is long at 75 minutes or more, or when its name says
 // long; an event in a RACE category is a race whatever its name.
 function _fuelIcuRows(events) {
@@ -123,13 +123,6 @@ function _fuelFromPlan(data, t, icuTop) {
   p.tomorrow = tomorrow;
   if (tomorrow && (p.day === "recovery" || p.day === "easy")) { p.day = "topup"; p.label = _fuelTopLabel(tomorrow); }
   return p;
-}
-// For Today: tomorrow's top session when Fuel's own reading of these rows (today's and
-// tomorrow's sessions) makes today a top-up day, else null. So Today's "top up carbs" line
-// only shows when the Fuel tab it links to says the same.
-function fuelTopUpToday(sessions, todayYmd) {
-  const p = _fuelFromPlan({ date: todayYmd, sessions: sessions || [] }, todayYmd);
-  return p && p.day === "topup" ? p.tomorrow : null;
 }
 
 const _FUEL_ITEMS = [
@@ -491,8 +484,8 @@ function initFuel(el) {
   // failed read just leaves the picker. Read again when the signal comes back, in case the
   // first try found no copy or only an old one.
   // With nothing in Vela tomorrow, intervals.icu's calendar (when connected) can still say
-  // tomorrow is a long or KEY run. With no Vela sessions at all, the calendar is her plan,
-  // as on Today. Asked once; not connected or failed just means no top-up.
+  // tomorrow is a long or KEY run. With no Vela sessions at all, the calendar is her plan.
+  // Asked once; not connected or failed just means no top-up.
   let icuTop = null, icuAsked = false;
   const loadPlan = () => cached("fuel-plan", fuelPlanSessions).then((r) => {
     if (!live() || today() !== t) return;

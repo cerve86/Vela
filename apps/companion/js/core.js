@@ -50,37 +50,30 @@ const coachName = (o) => _identity.coachFirstName || (o && o.start ? "Your coach
 
 /* ============ reaching her coach: one channel, the coach's choice ============ */
 // The coach picks one in portal Settings (profiles.contact_channel), and the Vela app and the
-// companion both follow it (packages/shared contact.ts): the thread in the Vela app, or her
-// WhatsApp (profiles.whatsapp_url). The companion never writes a message itself. The link
-// comes in the three shapes the database accepts: a chat (wa.me/<digits>), the long form
-// (api.whatsapp.com/send?phone=…) and a group invite (chat.whatsapp.com/<code>).
-const _WA_CHAT = /^https:\/\/(wa\.me\/[0-9]+|api\.whatsapp\.com\/send\?phone=[0-9]+)/i;
-const _WA_GROUP = /^https:\/\/chat\.whatsapp\.com\/[A-Za-z0-9]+/i;
-// Her coach's link when WhatsApp is the channel, or "" (then no WhatsApp button at all). A
-// Vela a release behind sends no channel: a set link then means WhatsApp, as the migration
-// that added the channel decided.
-const coachWhatsApp = () => {
-  if (_identity.coachChannel === "messages") return "";
-  const u = String(_identity.coachWhatsApp || "").trim();
-  return _WA_CHAT.test(u) || _WA_GROUP.test(u) ? u : "";
-};
+// companion both follow it, through the same code: VelaContact (js/contact.js, generated
+// from packages/shared contact.ts). The thread in the Vela app, or her WhatsApp
+// (profiles.whatsapp_url). The companion never writes a message itself. A Vela a release
+// behind sends no channel: a set link then means WhatsApp, as the migration decided.
+const _coachContact = () =>
+  VelaContact.coachContact(_identity.coachChannel || null, _identity.coachWhatsApp);
+// Her coach's link when WhatsApp is the channel, or "" (then no WhatsApp button at all).
+const coachWhatsApp = () => _coachContact().whatsapp || "";
+// The link is a group invite: everyone in the group sees what she posts there, so nothing
+// private (her clips, her week) is ever sent to it, and its button says it's the group.
+const coachWhatsAppIsGroup = () => _coachContact().group;
+// The link with a message typed in for her (?text=…). A group invite can't carry one, so it
+// comes back as it is; "" when her coach is on messages.
+const whatsAppHref = (text) => VelaContact.whatsAppHref(_coachContact(), text) || "";
+// The Vela app's own links (its scheme, apps/mobile app.json): her day, the check-in, her
+// progress and the thread with her coach. The Vela app is her home; the companion points
+// there for all of them.
+const VELA_APP = { today: "vela://", checkin: "vela://checkin", progress: "vela://progress", messages: "vela://messages" };
 // Her coach reads messages in the Vela app: the contact buttons open its thread there.
-const VELA_MESSAGES = "vela://messages";
 const coachInApp = () => _identity.coachChannel === "messages";
 // The in-app button, for where a WhatsApp one would be.
 const coachAppLink = (coach) =>
-  '<a class="btn-secondary" href="' + VELA_MESSAGES + '">Message ' + esc(coach) +
+  '<a class="btn-secondary" href="' + VELA_APP.messages + '">Message ' + esc(coach) +
   ' in the Vela app<span class="sr-only"> (opens the Vela app)</span></a>';
-// The link is a group invite: everyone in the group sees what she posts there, so nothing
-// private (her clips, her week) is ever sent to it, and its button says it's the group.
-const coachWhatsAppIsGroup = () => _WA_GROUP.test(coachWhatsApp());
-// The link with a message typed in for her (?text=…). A group invite can't carry one, so it
-// comes back as it is; "" when there is no link. A link that already carries a text keeps it.
-function whatsAppHref(text) {
-  const u = coachWhatsApp();
-  if (!u || !text || !_WA_CHAT.test(u) || /[?&]text=/i.test(u)) return u;
-  return u + (u.indexOf("?") >= 0 ? "&" : "?") + "text=" + encodeURIComponent(String(text));
-}
 
 /* ============ links out ============ */
 // Strava's run-map explorer: popular running lines, photos and points of interest. Not a
@@ -138,16 +131,6 @@ function exMatch(lib, name) {
 // flagged a restrictive pattern.
 const showAmounts = () => !(_identity.client && _identity.client.restrictive_pattern);
 const showCalories = () => !!(_identity.client && _identity.client.calorie_tracking) && showAmounts();
-
-/* ============ her HRV week: the Vela app's tree, never one morning ============ */
-// VelaHrv.hrvGuidance (js/hrv-guidance.js, generated from packages/shared hrvGuidance.ts):
-// the same read as the Vela app and the coach's portal. It already leaves out a single
-// morning that alone would tip the week (g.oneOff), and marks a week of only four readings
-// as a hint (g.firm false). → {g: hrvGuidance result or null, firm, oneOff}
-function hrvRead(input) {
-  const g = typeof VelaHrv === "undefined" ? null : VelaHrv.hrvGuidance(input);
-  return g ? { g, firm: g.firm, oneOff: g.oneOff } : { g: null };
-}
 
 /* ============ offline-aware cache ============ */
 // Fresh data when Vela answers, and a copy on the phone for when it doesn't. Keys are

@@ -141,8 +141,9 @@ const nutCoach = (start) => _nutWho.coach || (start ? "Your coach" : "your coach
 const nutPrivacy = () => "Private to this phone unless you choose to share it with " + nutCoach() + ".";
 const nutDate = (ms) => fmtDay(ymdLocal(new Date(ms)));
 const nutReduced = () => window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-// Back to the tab she came from: Fuel links here with ?from=fuel (a referrer carries no #).
-const nutFrom = () => (new URLSearchParams(location.search).get("from") === "fuel" ? "fuel" : "today");
+// Back to the tab she came from (a referrer carries no #): Fuel, which is where the check is
+// opened now; ?from=today only from an old link.
+const nutFrom = () => (new URLSearchParams(location.search).get("from") === "today" ? "today" : "fuel");
 // Came straight from the companion: going back through history returns her to the tab and
 // the place she left (and lets Fuel refresh its "Last done" line on pageshow).
 function nutBackClick(e) {
@@ -321,7 +322,7 @@ function nutShareMarkup(r, energyFlag) {
     return '<p class="nut-shared" role="status" tabindex="-1">Shared with ' + coach + " on " + nutDate(_nut.sharedAt) + ".</p>";
   }
   if (!_nutWho.signedIn) {
-    return '<p class="hintline">To share this with ' + coach + ', sign in to the <a href="index.html#today">companion</a> and open the check from there.</p>';
+    return '<p class="hintline">To share this with ' + coach + ', sign in to the <a href="index.html#fuel">companion</a> and open the check from Fuel.</p>';
   }
   if (_nutWho.isClient === false) {
     return '<p class="hintline">Sharing works for Vela athletes signed in to the companion.</p>';

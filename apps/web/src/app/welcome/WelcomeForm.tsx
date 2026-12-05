@@ -282,18 +282,24 @@ export function WelcomeForm() {
         </h1>
         <p className="mt-2 text-sm ink-2">
           {joined ? 'Your coach’s programme is waiting for you. ' : ''}
-          Open the Vela companion on your phone and sign in with{' '}
-          <span className="font-medium ink-1">{email}</span> and the password you just chose.
+          Open the Vela app on your iPhone and sign in with{' '}
+          <span className="font-medium ink-1">{email}</span> and the password you just chose. Your
+          sessions, your daily check-in and your progress are there.
         </p>
         <a
-          href="/companion"
+          href="vela://"
           className="display-face mt-5 block w-full rounded-full px-4 py-3 text-center text-sm font-semibold text-white"
           style={{ background: palette.brand[600] }}
         >
-          Open the Vela companion
+          Open the Vela app
         </a>
         <p className="mt-3 text-center text-xs ink-3">
-          Use the Vela iPhone app? Sign in there with the same email and password.
+          No app on your phone yet? Your coach will tell you how to get it. Your strength work,
+          fuelling and routes are in the{' '}
+          <a href="/companion" className="underline">
+            Vela companion
+          </a>
+          , with the same email and password.
         </p>
         {error && (
           <p className="mt-3 text-sm" style={{ color: palette.status.critical }}>
