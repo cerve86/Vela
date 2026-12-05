@@ -69,8 +69,10 @@ npx supabase config push    # auth settings and email templates
 ```
 
 Email template customisation requires custom SMTP — Supabase refuses it on the free tier
-with the default email provider, and the app's invite flow depends on a `{{ .Token }}`
-six-digit code that the stock template does not contain. This is configured: Resend, via
+with the default email provider, and the invitation email needs a token-hash link and a
+`{{ .Token }}` code that the stock template does not contain. Change templates in the
+dashboard: `config push` overwrites the auth settings wholesale, and has reverted the SMTP
+setup before. This is configured: Resend, via
 `auth.email.smtp` in `supabase/config.toml`, with the key read from `RESEND_API_KEY` rather
 than committed. Rotating that key means updating it in the Supabase dashboard as well.
 
@@ -117,28 +119,25 @@ Two things in the Supabase dashboard make this work and must stay true:
 - **Authentication → URL Configuration → Redirect URLs** must include
   `https://www.vela-coaching.com/welcome` (the invitation and reset emails redirect there).
 - **Authentication → Email Templates**: "Invite user" and "Reset password" are the two
-  templates clients receive. Their default links (`{{ .ConfirmationURL }}`) work as they
-  are; wording can be changed freely. The "Magic Link" template is only used by coaches.
+  templates clients receive. "Invite user" is `supabase/templates/invite.html`, pasted into
+  the dashboard (not pushed: see below): a button to `/welcome` carrying a token hash, then
+  "sign in to the app", with the six-digit code underneath for `/welcome`'s code form.
+  "Reset password" is below. The "Magic Link" template is only used by coaches and the
+  companion.
 
 ### Email templates (Supabase → Authentication → Email Templates)
 
-The templates were written for the six-digit-code era and show `{{ .Token }}`. Replace
-the two that clients receive with links to the welcome page. The `token_hash` form is
-deliberate: it does not depend on the Redirect URLs allow list.
+The two that clients receive link to the welcome page and say that she signs in to the
+app afterwards; both carry the six-digit code for `/welcome`'s code form if the link won't
+open. The `token_hash` form is deliberate: it does not depend on the Redirect URLs allow
+list. As live since 5 December 2026:
 
-**Invite user** — subject `You're invited to Vela`:
+**Invite user** — subject `You've been invited to Vela`: the body is
+`supabase/templates/invite.html` from the `<h2>` down.
 
-```html
-<h2>Your physiotherapist has invited you to Vela</h2>
-<p>Choose a password and you're in. The link works once and for an hour.</p>
-<p><a href="{{ .SiteURL }}/welcome?token_hash={{ .TokenHash }}&type=invite">Set my password</a></p>
-<p>
-  If the link does not open, go to {{ .SiteURL }}/welcome and enter this code:
-  <strong>{{ .Token }}</strong>
-</p>
-```
-
-**Reset password** — subject `Choose a new Vela password`:
+**Reset password** — subject `Choose a new Vela password` (also what the portal's "Send a
+reminder" sends to an athlete who already has an account, and what Supabase → Users →
+"Send password recovery" sends):
 
 ```html
 <h2>Choose a new password</h2>
@@ -150,6 +149,7 @@ deliberate: it does not depend on the Redirect URLs allow list.
   If the link does not open, go to {{ .SiteURL }}/welcome and enter this code:
   <strong>{{ .Token }}</strong>
 </p>
+<p>Then open the Vela app on your iPhone and sign in with this email address and your new password.</p>
 <p>If you did not ask for this, ignore it; nothing changes.</p>
 ```
 
