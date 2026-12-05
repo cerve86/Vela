@@ -1,10 +1,15 @@
 # Vela Companion
 
-The athletes' web companion: a mobile-first, installable PWA in plain HTML/CSS/JS. Four
-tabs — **Today** (today's session, the check-in, the week), **Fuel**, **Strength** (her
-movement profile, filming guide and exercises) and **Library** (Routes, Learn, Progress) —
-plus the energy and nutrition check (`nutrition.html`). Its design notes, spec and roadmap
-are in [`docs/`](docs/); start with [`docs/HANDOFF.md`](docs/HANDOFF.md).
+The athletes' web companion: a mobile-first, installable PWA in plain HTML/CSS/JS. The
+**Vela app** is the athlete's home (today's session, the daily check-in, the week, Progress,
+messages); the companion keeps what her coach curates and what has no place in the app.
+Four tabs: **Today** (a card that opens the Vela app there: Today, the check-in, Progress,
+and her coach's contact), **Fuel**, **Strength** (her movement profile, filming guide and
+exercises) and **Library** (Routes, Learn). Plus the energy and nutrition check
+(`nutrition.html`) and the watch guide (`connect.html`). Its design notes, spec and roadmap
+are in [`docs/`](docs/); start with [`docs/HANDOFF.md`](docs/HANDOFF.md). The docs describe
+the companion before it handed Today, the check-in and Progress to the Vela app
+(5 December 2026).
 
 This folder is the source. The portal (`apps/web`) hosts it at
 **`https://www.vela-coaching.com/companion`**: `apps/web/scripts/copy-companion.mjs` copies
@@ -34,35 +39,27 @@ additively.
   movements she isn't cleared for left out). Every row keys on `clients.id` or `coaches.id` and
   uses `is_the_client` / `is_coach_of`, like the rest of the schema. No existing table or
   policy changed.
-- **Writes into Vela where Vela already has the place for it.** A check-in also files the
-  Vela app's daily read (`daily_reads`), "I'll rest today" asks her coach to move the session
-  through `request_session_move` (with Take it back).
-- **WhatsApp is the channel; the companion writes no messages.** Contact buttons ("WhatsApp
-  <coach>", the filming guide's "Send on WhatsApp", the look-back's prefilled summary) open
-  the coach's link, `coachWhatsApp()` / `whatsAppHref(text)` in `core.js`; with no link set
-  there is no contact button. Per-run feedback lives in intervals.icu activity comments.
-  The companion has no upload. `fuel_days` was not carried over: Fuel stays on the device, as
-  the handoff describes.
+- **Her day is the Vela app's.** Today's session, the daily check-in (the same
+  `companion_readiness` row the companion used to write), "I'll rest today", the week and
+  Progress all live in the Vela app. The companion's Today and Library link into it with the
+  app's own URLs (`VELA_APP` in `core.js`: `vela://`, `vela://checkin`, `vela://progress`,
+  `vela://messages`).
+- **One way to reach the coach, the coach's choice.** She picks it in portal Settings
+  (`profiles.contact_channel`): messages in the Vela app, or her WhatsApp
+  (`profiles.whatsapp_url`). The companion follows it through the app's own rules
+  (`VelaContact`, generated from `packages/shared/src/contact.ts`): WhatsApp buttons
+  (`coachWhatsApp()` / `whatsAppHref(text)`, Strength's "Send on WhatsApp") only on WhatsApp,
+  "Message <coach> in the Vela app" on messages. The companion writes no messages and has no
+  upload. `fuel_days` was not carried over: Fuel stays on the device, as the handoff
+  describes.
 - **Reads what Vela already holds instead of copying it.**
   - Strength = the movements the coach marked for her in the library (priority → Focus,
-    the rest → Race-ready), via `companion_my_strength()`; ungated only.
-  - Today's movements = `companion_session_movements()` for today's prescribed sessions,
-    matched to `assets/exercises/exercises.json` by `exMatch()` (tolerant of qualifiers
-    like "(heavy)", never across a variant such as jumps or single leg), which Strength
-    uses too.
-  - "Last session felt" is prefilled from the effort she logged after her last session
-    (`lastSessionEffort()`: intervals.icu `icu_rpe` from her watch, else Vela's
-    `sessions.session_rpe`); her tap overrides it. Progress's Training load chart is
-    effort × minutes by week (`sessionLoads()`), shown once 3 sessions carry an effort.
+    the rest → Race-ready), via `companion_my_strength()`; ungated only, matched to
+    `assets/exercises/exercises.json` by `exMatch()` (tolerant of qualifiers like "(heavy)",
+    never across a variant such as jumps or single leg).
   - Fuel turns a rest or easy day before a long or KEY session into a top-up day
     (`fuelTopUp()` in `fuel.js`, reading tomorrow from Vela, else intervals.icu events with
-    `ahead`).
-  - Progress and Today's HRV read intervals.icu first, through
-    `apps/web/src/app/api/companion/intervals/route.ts`, and fall back to her Strava runs,
-    Apple Health HRV / resting HR and her programme's sessions in Vela. HRV comes from
-    one source, never a mix: whichever has more mornings in the window (`intervalsWellness`).
-    The route drops what intervals.icu withholds (Strava activities come back as empty
-    stubs) and wellness days with no reading, so neither hides what Vela holds.
+    `ahead`, through `apps/web/src/app/api/companion/intervals/route.ts`).
   - **Sessions to her watch** go the other way: when her coach turns sending on (the
     portal's Companion card, or her Claude), Vela puts her planned sessions on her
     intervals.icu calendar and keeps them in step, and intervals.icu hands the coming week
@@ -71,8 +68,7 @@ additively.
     intervals.icu account, her watch connected to it directly, a coaching request to her
     coach, then a live check (`intervalsStatus()`, the route's `metric=status`). It works
     signed out too, so the coach can send the link first; the portal's Companion card has
-    a Copy link for it. Linked from the account menu and from Today's watch fold when no
-    readings arrive by themselves.
+    a Copy link for it. Linked from the account menu.
 - **Config is served, not filled in.** `js/config.js` comes from the portal
   (`apps/web/src/app/companion/js/config.js/route.ts`) with the portal's own Supabase URL
   and anon key.
@@ -85,29 +81,30 @@ functions are globals.
 - `index.html` is only the shell: header and account menu, sign-in (`js/signin.js`), the
   "not an athlete" and "couldn't reach Vela" screens, one empty `<section>` per tab
   (`#today`, `#fuel`, `#strength`, `#library`) and the tab bar.
-- Load order: supabase-js → `js/config.js` → `js/supabaseClient.js` → `js/core.js` →
-  `js/hrv-guidance.js` → `js/data.js` and `js/data-*.js` → `js/auth.js` → the four tab files → `js/signin.js`; the
-  shell boots on `DOMContentLoaded`. A top-level `const` with the same name in two files
-  stops the later file, so module-private names carry a prefix (`_fuel…`, `TD_…`, `lib…`).
-- `js/hrv-guidance.js` is GENERATED: the Vela app's HRV decision tree
-  (`packages/shared/src/hrvGuidance.ts`), transpiled by `apps/web/scripts/copy-companion.mjs`
-  on every dev and build run. Change the source, never this file; Today and Progress read
-  it through `hrvRead()`, so the companion, the app and the portal agree.
+- Load order: supabase-js → `js/config.js` → `js/supabaseClient.js` → `js/contact.js` →
+  `js/core.js` → `js/data.js` and `js/data-*.js` → `js/auth.js` → the four tab files →
+  `js/signin.js`; the shell boots on `DOMContentLoaded`. A top-level `const` with the same
+  name in two files stops the later file, so module-private names carry a prefix (`_fuel…`,
+  `td…`, `lib…`).
+- `js/contact.js` is GENERATED: the Vela app's rules for reaching the coach
+  (`packages/shared/src/contact.ts`), transpiled by `apps/web/scripts/copy-companion.mjs` on
+  every dev and build run. Change the source, never this file.
 - `js/core.js` holds the shared helpers and the shell: `esc`, local-date helpers, who she
-  is (`firstName()`, `coachName()`, `coachWhatsApp()`, `showCalories()`), the exercise
-  library (`exerciseLibrary()`, `exMatch()`), `STRAVA_RUN_MAPS`, `hrvRead()` (her HRV week
-  through the tree, which never lets one unusual morning decide it), `cached()` for offline copies,
+  is (`firstName()`, `coachName()`, `coachWhatsApp()`, `coachInApp()`, `showCalories()`),
+  the Vela app's links (`VELA_APP`), the exercise library (`exerciseLibrary()`, `exMatch()`),
+  `STRAVA_RUN_MAPS`, `cached()` for offline copies,
   `loadInto()` for loading / empty / error states, `segmented()` (the one pick-one
   control), `announce()`, the "today changed" hook and the hash router (`#today`,
   `#library-routes`, …), so the phone's back gesture moves between tabs.
 - Each tab renders itself: `js/today.js`, `fuel.js`, `strength.js`, `library.js` export
   `initToday(el)` etc., with their styles in `css/today.css`, `fuel.css`, … .
-- `nutrition.html` is its own page (`js/nutrition.js`, `css/nutrition.css`). It loads
-  `core.js`, `data.js` and `auth.js` like the shell, but core.js doesn't boot there. Her
-  answers stay on the phone (`vela-nutrition-v2`); Fuel and Today read that key for "Last
-  done". The only write is `shareNutritionResults()`, when she taps Share.
+
+- `nutrition.html` is its own page (`js/nutrition.js`, `css/nutrition.css`), opened from
+  Fuel. It loads `contact.js`, `core.js`, `data.js` and `auth.js` like the shell, but core.js
+  doesn't boot there. Her answers stay on the phone (`vela-nutrition-v2`); Fuel reads that
+  key for "Last done". The only write is `shareNutritionResults()`, when she taps Share.
 - Every Supabase call is a named async function in `js/data.js` (shared reads) or
-  `js/data-<tab>.js`, and throws when Vela can't be reached, so "couldn't load" and "there
+  `js/data-<tab>.js` (Fuel, Strength), and throws when Vela can't be reached, so "couldn't load" and "there
   is nothing" never look the same. `styles.css` is the design system: type scale, spacing,
   three buttons, three cards, `.seg`, readiness colours.
 - `service-worker.js` keeps the shell working offline (bump `CACHE` and add the file to
@@ -137,14 +134,14 @@ check-ins (her four answers and the verdict she was shown) and any nutrition che
 shared. A shared energy flag also shows on the clients list for four weeks. The rest still
 goes in through the Supabase table editor:
 
-| What             | Table                                         | Notes                                                                                                                                                                                                                                                                                                   |
-| ---------------- | --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Race             | `companion_profiles.race_name`, `race_date`   | set in the portal; drives the countdown on Today and Progress, and the 21.1 km line for a half                                                                                                                                                                                                          |
-| Movement profile | `companion_movement_profiles`                 | `scores` (0–5) for feet and ankles, side hips, twisting, glutes and back of the legs, core and pelvic floor, upper body. Keys are matched by their words, so `Foot & ankle`, `Lateral hip`, `Side hips`, `Trunk / pelvic floor` and `Trunk & pelvic floor` all work; `focus` is the line above the bars |
-| WhatsApp link    | `profiles.whatsapp_url` (the coach's own row) | set in portal Settings → WhatsApp: a wa.me link, a group invite or her number; empty clears it and the companion shows no contact button                                                                                                                                                                |
-| Routes           | `companion_routes`                            | `coach_id` = the coach's user id; links must be `https://`. A route with neither `map_url` nor `strava_url` links to Strava's run-map explorer, and the section always offers it                                                                                                                        |
-| Learn tiles      | `companion_resources`                         | same; `audience` is `client` or `public`                                                                                                                                                                                                                                                                |
-| intervals.icu    | `companion_profiles.intervals_icu_id`         | set in the portal: the Companion card lists the coach's intervals.icu athletes (the email match first) and checks each link live, saying what is and isn't arriving                                                                                                                                     |
+| What              | Table                                                            | Notes                                                                                                                                                                                                                                                                                                   |
+| ----------------- | ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Race              | `companion_profiles.race_name`, `race_date`                      | set in the portal; the Vela app's Progress draws the 21.1 km line for a half                                                                                                                                                                                                                            |
+| Movement profile  | `companion_movement_profiles`                                    | `scores` (0–5) for feet and ankles, side hips, twisting, glutes and back of the legs, core and pelvic floor, upper body. Keys are matched by their words, so `Foot & ankle`, `Lateral hip`, `Side hips`, `Trunk / pelvic floor` and `Trunk & pelvic floor` all work; `focus` is the line above the bars |
+| How she's reached | `profiles.contact_channel`, `whatsapp_url` (the coach's own row) | set in portal Settings → How athletes reach you: messages in the Vela app, or WhatsApp with a wa.me link, a group invite or her number                                                                                                                                                                  |
+| Routes            | `companion_routes`                                               | `coach_id` = the coach's user id; links must be `https://`. A route with neither `map_url` nor `strava_url` links to Strava's run-map explorer, and the section always offers it                                                                                                                        |
+| Learn tiles       | `companion_resources`                                            | same; `audience` is `client` or `public`                                                                                                                                                                                                                                                                |
+| intervals.icu     | `companion_profiles.intervals_icu_id`                            | set in the portal: the Companion card lists the coach's intervals.icu athletes (the email match first) and checks each link live, saying what is and isn't arriving                                                                                                                                     |
 
 To use intervals.icu, set `INTERVALS_API_KEY` (the coach's key) in the Vercel project.
 Until then everything runs on Vela's data, and the Companion card says how to switch it

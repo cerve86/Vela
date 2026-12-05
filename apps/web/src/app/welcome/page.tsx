@@ -9,7 +9,8 @@ export const metadata = { title: 'Welcome — Vela' };
  * One page for both because they ask the same thing: choose a password. The link that
  * brought her here already proved she owns the address, so nothing else is asked. When
  * an invitation is waiting for her it is accepted here too, and the next thing she does
- * is open the companion (or the iPhone app) and sign in.
+ * is open the Vela app on her iPhone and sign in: her home. The companion, with her
+ * coach's strength work, fuelling and routes, is the second link.
  */
 export default function WelcomePage() {
   return (
