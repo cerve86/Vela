@@ -131,6 +131,8 @@ function Gate() {
       />
       <Stack.Screen name="health" options={{ presentation: 'modal' }} />
       <Stack.Screen name="session/[id]" options={{ presentation: 'modal' }} />
+      {/* The food log: pushed from Fuel or Today, under the add and scan sheets. */}
+      <Stack.Screen name="food/index" />
       <Stack.Screen name="food/add" options={{ presentation: 'modal' }} />
       <Stack.Screen name="food/scan" options={{ presentation: 'modal' }} />
     </Stack>

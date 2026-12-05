@@ -153,17 +153,15 @@ export default function AddFoodScreen() {
   }, [selected]);
 
   /**
-   * Closes the whole add-food flow and lands back on the diary.
+   * Closes the whole add-food flow and lands back on the food log.
    *
-   * Two things had to be handled. The scanner replaces itself with this screen, so the
-   * first Add food is still underneath and a plain back() surfaced that stale screen.
-   * And dismissing the modal stack alone drops to the tab group's initial route — Today —
-   * which is not where she was or what she just changed.
+   * The scanner replaces itself with this screen, so the first Add food is still
+   * underneath and a plain back() surfaced that stale screen. dismissTo pops every sheet
+   * above the food log in one go, and opens the log if it isn't in the stack.
    */
   function done() {
-    router.dismissAll();
     celebrate('food');
-    router.replace('/nutrition');
+    router.dismissTo('/food');
   }
 
   const gramsNum = Number(grams.replace(',', '.'));

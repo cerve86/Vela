@@ -8,10 +8,11 @@ import { Card } from '@/components/ui';
 import { saveFuelSettingsAction } from './actions';
 
 /**
- * How fuelling reaches her. A restrictive-pattern flag takes every amount off her cards
- * and keeps the calorie diary hidden whatever else is set. Calorie tracking is off unless
- * you turn it on; switching it off hides the diary, scanner and calorie ring and deletes
- * nothing — the export has all of it.
+ * How fuelling reaches her. Fuel for training shows for every athlete. A restrictive-pattern
+ * flag takes every amount off her cards and keeps the food log off whatever else is set.
+ * The food log is off unless you turn it on; switching it off hides the log, the scanner
+ * and the kcal totals and deletes nothing — the export has all of it.
+ * (The column is still clients.calorie_tracking.)
  */
 export function FuelSettingsCard({
   clientId,
@@ -43,7 +44,7 @@ export function FuelSettingsCard({
         />
         <span>
           Restrictive patterns.
-          <span className="ink-3"> No amounts on her cards, and no calorie diary.</span>
+          <span className="ink-3"> No amounts on her cards, and no food log.</span>
         </span>
       </label>
       <label className="mt-3 flex items-start gap-2 text-sm">
@@ -56,11 +57,11 @@ export function FuelSettingsCard({
           style={{ accentColor: palette.brand[600] }}
         />
         <span>
-          Calorie tracking.
+          Food log.
           <span className="ink-3">
             {' '}
-            The food diary, scanner and calorie ring. Off, she sees Fuel for today instead; nothing
-            she logged is deleted.
+            What she eats, by meal, with the barcode scanner and kcal totals, opened from her Fuel
+            tab. Fuel for training shows either way. Turning it off deletes nothing she logged.
           </span>
         </span>
       </label>

@@ -139,7 +139,7 @@ function firstFullWeek(input: MilestoneInput): Milestone {
 }
 
 /**
- * Fuel logged seven days — consecutive days with at least one meal on them.
+ * Food logged seven days — consecutive days with at least one meal on them.
  *
  * Earned by the first run of seven anywhere in the record, and kept: a missed day later
  * does not take it back. It used to be recounted from today every time, so one quiet
@@ -160,7 +160,7 @@ function fuelWeek(input: MilestoneInput): Milestone {
     if (run >= FUEL_TARGET) {
       return {
         key: 'fuel-week',
-        title: 'Fuel logged seven days',
+        title: 'Food logged seven days',
         character: 'star',
         earned: true,
         earnedOn: day,
@@ -179,7 +179,7 @@ function fuelWeek(input: MilestoneInput): Milestone {
 
   return {
     key: 'fuel-week',
-    title: 'Fuel logged seven days',
+    title: 'Food logged seven days',
     character: 'star',
     earned: false,
     earnedOn: null,

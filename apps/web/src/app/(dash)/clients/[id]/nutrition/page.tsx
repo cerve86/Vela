@@ -177,8 +177,8 @@ export default async function NutritionTab({ params }: { params: Promise<{ id: s
   })();
 
   const diaryEmpty = days.every((d) => d.entries === 0);
-  // Calorie tracking is off unless she turns it on: then the phone shows Fuel for today, not
-  // the diary, and an empty diary is the setting working, not a client who has not logged.
+  // The food log is off unless the coach turns it on: then the phone shows Fuel for training
+  // only, and an empty log is the setting working, not a client who has not logged.
   const diaryOff = !client.calorie_tracking || client.restrictive_pattern;
 
   return (
@@ -192,8 +192,8 @@ export default async function NutritionTab({ params }: { params: Promise<{ id: s
       {diaryOff && diaryEmpty ? (
         <p className="px-1 text-sm ink-2">
           {client.restrictive_pattern
-            ? 'She is flagged for restrictive patterns, so the app shows Fuel for today and no food diary.'
-            : 'Calorie tracking is off for her, so the app shows Fuel for today instead of the food diary. Turn it on from the Fuelling card on her Overview.'}
+            ? 'She is flagged for restrictive patterns, so the app shows fuelling for training and no food log.'
+            : 'Her food log is off, so the app shows fuelling for training only. Turn it on from the Fuelling card on her Overview.'}
         </p>
       ) : (
         <TargetEditor
