@@ -11,7 +11,7 @@
 begin;
 
 select
-  plan (255);
+  plan (262);
 
 -- Fixtures -----------------------------------------------------------------
 -- Token columns must be '' rather than NULL or GoTrue cannot scan the row.
@@ -2590,6 +2590,75 @@ select lives_ok (
   $$update public.profiles set contact_channel = 'messages', whatsapp_url = null
     where id = '00000000-0000-4000-8000-0000000000a1'$$,
   'back on messages, the link can go'
+);
+
+reset role;
+
+-- Training zones set in Vela (5 December 2026) -----------------------------------
+-- Her coach's to set, within what a person can have; hers to read, not to change.
+set local role authenticated;
+set local request.jwt.claim.sub = '00000000-0000-4000-8000-0000000000a1';
+
+select lives_ok (
+  $$update public.clients
+    set threshold_hr = 170, max_hr = 190, threshold_pace_s_per_km = 270
+    where id = '00000000-0000-4000-8000-0000000000f1'$$,
+  'a coach sets her athlete''s training zones'
+);
+
+select throws_ok (
+  $$update public.clients set threshold_pace_s_per_km = 30
+    where id = '00000000-0000-4000-8000-0000000000f1'$$,
+  '23514',
+  null,
+  'a threshold pace no one can run is refused'
+);
+
+select throws_ok (
+  $$update public.clients set max_hr = 160
+    where id = '00000000-0000-4000-8000-0000000000f1'$$,
+  '23514',
+  null,
+  'and so is a maximum below her threshold'
+);
+
+set local request.jwt.claim.sub = '00000000-0000-4000-8000-0000000000a2';
+
+select results_eq (
+  $$with u as (
+      update public.clients set threshold_hr = 150
+      where id = '00000000-0000-4000-8000-0000000000f1'
+      returning 1
+    ) select count(*) from u$$,
+  $$values (0::bigint)$$,
+  'another coach cannot set them'
+);
+
+set local request.jwt.claim.sub = '00000000-0000-4000-8000-0000000000c1';
+
+select is (
+  (select array[threshold_hr, max_hr, threshold_pace_s_per_km]::int[] from public.clients
+   where id = '00000000-0000-4000-8000-0000000000f1'),
+  array[170, 190, 270],
+  'the athlete reads her own zones, for her watch'
+);
+
+select results_eq (
+  $$with u as (
+      update public.clients set threshold_hr = 150
+      where id = '00000000-0000-4000-8000-0000000000f1'
+      returning 1
+    ) select count(*) from u$$,
+  $$values (0::bigint)$$,
+  'but cannot change them'
+);
+
+set local request.jwt.claim.sub = '00000000-0000-4000-8000-0000000000c2';
+
+select is (
+  (select count(*) from public.clients where threshold_hr is not null),
+  0::bigint,
+  'nor can another athlete read them'
 );
 
 reset role;

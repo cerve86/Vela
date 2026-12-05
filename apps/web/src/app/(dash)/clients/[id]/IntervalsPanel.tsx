@@ -398,7 +398,7 @@ function SessionsToWatch({
         intervals.icu passes the coming week to a Garmin, Coros or Suunto once she has switched on
         planned workouts (step 3 of her guide). Polar doesn&apos;t take them. An Apple Watch gets
         them from the Vela iPhone app instead: she turns on Apple Watch in Profile, and her zones
-        here set the heart-rate and pace targets.
+        here set the heart-rate and pace targets unless you set them under Training zones.
       </p>
       {notice && (
         <p

@@ -19,8 +19,15 @@ import {
   type ExerciseGate,
   type FuelSettings,
 } from '@vela/api';
-import { parseIcuId, type IcuConnection } from '@vela/shared';
-import { icuAthletes, icuCheck, icuKey, type IcuAthlete } from '@/lib/intervals';
+import {
+  athleteZones,
+  paceWords,
+  parseIcuId,
+  readPace,
+  type IcuConnection,
+  type IcuSportSettingsLike,
+} from '@vela/shared';
+import { ICU_ID, icuAthletes, icuCheck, icuGet, icuKey, type IcuAthlete } from '@/lib/intervals';
 import {
   intervalsPushStatus,
   setIntervalsPush,
@@ -411,4 +418,106 @@ export async function setIntervalsPushAction(
   const push = await intervalsPushStatus(supabase, clientId);
   revalidatePath(`/clients/${clientId}`);
   return { outcome, push };
+}
+
+/* ============ training zones ============ */
+
+/** Her three numbers as the card shows them: bpm, bpm, and pace as "4:30". Empty when unset. */
+export interface ZoneFields {
+  thresholdHr: string;
+  maxHr: string;
+  thresholdPace: string;
+}
+
+const wholeIn = (text: string, lo: number, hi: number): number | null | 'bad' => {
+  const t = text.trim();
+  if (!t) return null;
+  const n = Number(t);
+  return Number.isInteger(n) && n >= lo && n <= hi ? n : 'bad';
+};
+
+/**
+ * Her threshold heart rate, maximum and threshold pace. Her watch draws her zones from them
+ * (zonesFromVela); any left empty is simply not set. The same limits as the database's.
+ */
+export async function saveZonesAction(clientId: string, fields: ZoneFields): Promise<Result> {
+  const thresholdHr = wholeIn(fields.thresholdHr, 100, 220);
+  if (thresholdHr === 'bad')
+    return { ok: false, error: 'Threshold heart rate is a whole number from 100 to 220 bpm.' };
+  const maxHr = wholeIn(fields.maxHr, 120, 230);
+  if (maxHr === 'bad')
+    return { ok: false, error: 'Maximum heart rate is a whole number from 120 to 230 bpm.' };
+  if (thresholdHr && maxHr && maxHr <= thresholdHr)
+    return { ok: false, error: 'Her maximum has to be above her threshold heart rate.' };
+  const paceText = fields.thresholdPace.trim();
+  const pace = paceText ? readPace(paceText) : null;
+  if (paceText && (pace === null || pace < 143 || pace > 667))
+    return {
+      ok: false,
+      error: 'Threshold pace is minutes and seconds per km, like 4:30, from 2:23 to 11:07.',
+    };
+
+  const supabase = await createServerSupabase();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { ok: false, error: 'Not signed in.' };
+  // RLS: only her own coach's update touches the row, so no row back means not hers.
+  const { data, error } = await supabase
+    .from('clients')
+    .update({ threshold_hr: thresholdHr, max_hr: maxHr, threshold_pace_s_per_km: pace })
+    .eq('id', clientId)
+    .select('id');
+  if (error) return { ok: false, error: friendlyError(error.message) };
+  if (!data?.length) return { ok: false, error: 'Could not save.' };
+  await logAudit(supabase, {
+    actorId: user.id,
+    action: 'zones.set',
+    entity: 'client',
+    entityId: clientId,
+    via: 'portal',
+  });
+  revalidatePath(`/clients/${clientId}`);
+  return { ok: true };
+}
+
+/**
+ * Her numbers as intervals.icu has them (her Run settings), to fill the card in. Nothing is
+ * saved: the coach looks them over and saves. Only for an athlete linked there.
+ */
+export async function zonesFromIntervalsAction(
+  clientId: string,
+): Promise<{ ok: true; fields: ZoneFields } | { ok: false; error: string }> {
+  const supabase = await createServerSupabase();
+  // RLS: her coach reads her row; anyone else reads nothing.
+  const { data: profile } = await supabase
+    .from('companion_profiles')
+    .select('intervals_icu_id')
+    .eq('client_id', clientId)
+    .maybeSingle();
+  const icuId = profile?.intervals_icu_id?.trim();
+  if (!icuId || !ICU_ID.test(icuId))
+    return { ok: false, error: 'She is not linked to intervals.icu.' };
+  const key = icuKey();
+  if (!key) return { ok: false, error: 'intervals.icu is not set up on this portal.' };
+  const r = await icuGet<IcuSportSettingsLike>(key, `/athlete/${icuId}/sport-settings/Run`);
+  if (!r.ok)
+    return {
+      ok: false,
+      error:
+        r.status === 401 || r.status === 403
+          ? 'intervals.icu would not share her settings.'
+          : 'intervals.icu did not answer. Try again in a minute.',
+    };
+  const z = athleteZones(r.data);
+  if (!z.lthr && !z.maxHr && !z.thresholdSpeed)
+    return { ok: false, error: 'Her intervals.icu Run settings have no threshold or maximum yet.' };
+  return {
+    ok: true,
+    fields: {
+      thresholdHr: z.lthr ? String(Math.round(z.lthr)) : '',
+      maxHr: z.maxHr ? String(Math.round(z.maxHr)) : '',
+      thresholdPace: z.thresholdSpeed ? paceWords(1000 / z.thresholdSpeed) : '',
+    },
+  };
 }

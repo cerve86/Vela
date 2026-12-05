@@ -246,6 +246,113 @@ export const NO_ZONES: AthleteZones = {
   paceZones: null,
 };
 
+/* ============ zones set in Vela ============ */
+
+/**
+ * The three numbers a coach sets for an athlete in Vela's portal (clients.threshold_hr,
+ * max_hr, threshold_pace_s_per_km). With them her watch targets no longer depend on an
+ * intervals.icu account: Vela draws her zones from them, as below.
+ */
+export interface VelaZoneSettings {
+  /** Heart rate at threshold (LTHR), bpm. */
+  thresholdHr: number | null;
+  maxHr: number | null;
+  /** Threshold pace, seconds per km. */
+  thresholdPaceSecPerKm: number | null;
+}
+
+/**
+ * Where heart-rate zones 2 to 7 start, as a share of threshold heart rate: Joe Friel's running
+ * zones, which intervals.icu's seven are based on. Z1 below 85%, Z2 85–89%, Z3 90–94%, Z4
+ * 95–99%, Z5 100–102%, Z6 103–106%, Z7 from 107% to her maximum.
+ */
+export const VELA_HR_ZONE_STARTS = [0.85, 0.9, 0.95, 1, 1.03, 1.07] as const;
+/**
+ * The top of pace zones 1 to 7, as percent of threshold speed (Friel's running pace zones
+ * turned from pace into speed): Z4 ends at threshold, Z7 has no top.
+ */
+export const VELA_PACE_ZONE_TOPS = [77.5, 87.7, 94.3, 100, 103.4, 111.5, 999] as const;
+
+/** Whether the coach has set any of the three. */
+export function hasVelaZones(s: VelaZoneSettings | null | undefined): boolean {
+  return Boolean(s && (s.thresholdHr || s.maxHr || s.thresholdPaceSecPerKm));
+}
+
+/**
+ * Her zones from what the coach set in Vela, in the shape intervals.icu's are read into, so
+ * the watch reads both the same way. Heart-rate zones need threshold heart rate (Z7 runs to
+ * her maximum, or 15% above threshold without one); pace zones need threshold pace. Values
+ * outside what a person can have are dropped, as athleteZones drops them.
+ */
+export function zonesFromVela(s: VelaZoneSettings | null | undefined): AthleteZones {
+  const pace = s?.thresholdPaceSecPerKm;
+  const lthr = s?.thresholdHr ?? null;
+  const maxHr = s?.maxHr ?? null;
+  const top = maxHr && lthr && maxHr > Math.ceil(lthr * 1.07) ? maxHr : null;
+  return athleteZones({
+    lthr,
+    max_hr: maxHr,
+    hr_zones: lthr
+      ? [
+          ...VELA_HR_ZONE_STARTS.map((start) => Math.ceil(lthr * start) - 1),
+          top ?? Math.min(230, Math.ceil(lthr * 1.15)),
+        ]
+      : null,
+    threshold_pace: pace && pace > 0 ? 1000 / pace : null,
+    pace_zones: pace ? [...VELA_PACE_ZONE_TOPS] : null,
+  });
+}
+
+/** "4:30": seconds per km as minutes and seconds. */
+export function paceWords(secPerKm: number): string {
+  const s = Math.round(secPerKm);
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+}
+
+/** "4:30", "4:30/km" or "270": a pace as a coach types it, as seconds per km; null if not one. */
+export function readPace(text: string): number | null {
+  const t = text.trim().replace(/\s*\/\s*km$/i, '');
+  const m = /^(\d{1,2})[:.'](\d{2})$/.exec(t);
+  const sec = m ? Number(m[1]) * 60 + Number(m[2]) : /^\d{3}$/.test(t) ? Number(t) : NaN;
+  return m && Number(m[2]) > 59 ? null : Number.isFinite(sec) && sec > 0 ? sec : null;
+}
+
+export interface ZoneRow {
+  zone: string;
+  /** "145–152 bpm", "5:47–5:13 /km". */
+  range: string;
+}
+
+/**
+ * Her zones as the coach reads them in the portal: what "Z2 HR" and "Z3 Pace" mean for her.
+ * Pace runs slow to fast; the last zone is open-ended.
+ */
+export function zoneRows(z: AthleteZones): { hr: ZoneRow[]; pace: ZoneRow[] } {
+  const hr: ZoneRow[] = (z.hrZones ?? []).map((upper, i, uppers) => ({
+    zone: `Z${i + 1}`,
+    range: i === 0 ? `under ${upper + 1} bpm` : `${uppers[i - 1]! + 1}–${upper} bpm`,
+  }));
+  const pace: ZoneRow[] = [];
+  if (z.thresholdSpeed && z.paceZones) {
+    const secAt = (pct: number) => 1000 / ((z.thresholdSpeed! * pct) / 100);
+    z.paceZones.forEach((top, i) => {
+      const bottom = i === 0 ? null : z.paceZones![i - 1]!;
+      const slow = bottom === null ? null : paceWords(secAt(bottom));
+      const fast = top >= 999 ? null : paceWords(secAt(top));
+      pace.push({
+        zone: `Z${i + 1}`,
+        range:
+          slow === null
+            ? `slower than ${fast} /km`
+            : fast === null
+              ? `faster than ${slow} /km`
+              : `${slow}–${fast} /km`,
+      });
+    });
+  }
+  return { hr, pace };
+}
+
 /* ============ what the watch gets ============ */
 
 export type AppleActivity = 'running' | 'cycling' | 'walking' | 'hiking';
