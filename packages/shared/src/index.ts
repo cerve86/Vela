@@ -26,3 +26,4 @@ export * from './mock';
 export * from './appleWorkout';
 export * from './training';
 export * from './contact';
+export * from './privacy';

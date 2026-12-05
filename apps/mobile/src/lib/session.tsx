@@ -1,7 +1,13 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import { acceptMyInvite } from '@vela/api';
-import { IN_APP, coachContact, type CoachContact } from '@vela/shared';
+import {
+  IN_APP,
+  coachContact,
+  consentState,
+  type CoachContact,
+  type ConsentState,
+} from '@vela/shared';
 import { supabase } from './supabase';
 
 export interface ClientRecord {
@@ -47,8 +53,13 @@ interface SessionState {
   session: Session | null;
   /** The client row linked to this account. Null until an invite has been accepted. */
   client: ClientRecord | null;
-  /** Health-data consent granted and not revoked. Gates the main app. */
+  /**
+   * Her consents cover the current privacy policy (PRIVACY_POLICY_VERSION): given, not
+   * withdrawn, and not for an older version. Gates the main app, Apple Health and the watch.
+   */
   hasConsent: boolean;
+  /** Where her consent stands: never given, given for an older policy, or current. */
+  consent: ConsentState;
   /** Why the last attempt to finish a pending invitation failed, if it did. Shown, never hidden. */
   acceptError: string | null;
   /**
@@ -69,6 +80,7 @@ const Ctx = createContext<SessionState>({
   session: null,
   client: null,
   hasConsent: false,
+  consent: { state: 'none' },
   acceptError: null,
   refresh: async () => ({ session: null, client: null, acceptError: null }),
 });
@@ -108,7 +120,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
   const [session, setSession] = useState<Session | null>(null);
   const [client, setClient] = useState<ClientRecord | null>(null);
-  const [hasConsent, setHasConsent] = useState(false);
+  const [consent, setConsent] = useState<ConsentState>({ state: 'none' });
+  const hasConsent = consent.state === 'current';
   const [acceptError, setAcceptErrorState] = useState<string | null>(null);
   // Mirrored outside React state so `refresh()` can return what this very load found.
   let lastAcceptError: string | null = acceptError;
@@ -122,7 +135,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
     if (!current) {
       setClient(null);
-      setHasConsent(false);
+      setConsent({ state: 'none' });
       setAcceptError(null);
       setLoading(false);
       return null;
@@ -158,10 +171,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     const [coach, consents] = row
       ? await Promise.all([
           readCoach(row.coach_id),
+          // Every grant still standing, with its version: one row per grant, so a review
+          // adds rows rather than changing old ones.
           supabase
             .from('consents')
-            .select('type, revoked_at')
-            .eq('type', 'health_data_processing')
+            .select('type, policy_version, revoked_at')
             .is('revoked_at', null),
         ])
       : [null, null];
@@ -188,7 +202,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       : null;
 
     setClient(record);
-    setHasConsent((consents?.data?.length ?? 0) > 0);
+    setConsent(consentState(consents?.data));
 
     setLoading(false);
     return record;
@@ -208,6 +222,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       session,
       client,
       hasConsent,
+      consent,
       acceptError,
       refresh: async () => {
         const { data } = await supabase.auth.getSession();
@@ -215,7 +230,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         return { session: data.session, client: next, acceptError: lastAcceptError };
       },
     }),
-    [loading, session, client, hasConsent, acceptError],
+    [loading, session, client, hasConsent, consent, acceptError],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

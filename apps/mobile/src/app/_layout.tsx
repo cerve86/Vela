@@ -24,6 +24,7 @@ SplashScreen.preventAutoHideAsync();
  * Routing gate. Four states, in order:
  *   no session              → sign-in
  *   session, no consent     → consent
+ *   consent to an older policy → consent, to review what changed (privacy.ts)
  *   consented, not onboarded → welcome
  *   all three               → the app
  *
