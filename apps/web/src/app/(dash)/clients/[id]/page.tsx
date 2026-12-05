@@ -26,6 +26,7 @@ import {
   painLabel,
   tide,
   hrvGuidance,
+  paceWords,
 } from '@vela/shared';
 import { adherenceStyle, palette } from '@vela/shared/tokens';
 import { Card, PainDot, StatusPill } from '@/components/ui';
@@ -38,6 +39,7 @@ import { GatesCard } from './GatesCard';
 import { MovementGatesCard } from './MovementGatesCard';
 import { FuelSettingsCard } from './FuelSettingsCard';
 import { PowerLadderCard } from './PowerLadderCard';
+import { ZonesCard } from './ZonesCard';
 import { FlagsPanel } from '@/components/flags/FlagsPanel';
 import { CompanionCard } from './CompanionCard';
 import { loadCompanion } from './companion';
@@ -101,6 +103,7 @@ export default async function ClientOverview({ params }: { params: Promise<{ id:
     fuelSettings,
     ladder,
     companion,
+    zones,
   ] = await Promise.all([
     listSessions(supabase, { clientId: id, from: since28 }),
     listMetrics(supabase, {
@@ -119,6 +122,17 @@ export default async function ClientOverview({ params }: { params: Promise<{ id:
     getFuelSettings(supabase, id),
     getPowerLadder(supabase, id),
     loadCompanion(supabase, id, daysBack(13)),
+    // On its own: a failed read leaves the card empty, not the page missing.
+    supabase
+      .from('clients')
+      .select('threshold_hr, max_hr, threshold_pace_s_per_km')
+      .eq('id', id)
+      .maybeSingle()
+      .then(({ data }) => ({
+        thresholdHr: data?.threshold_hr ? String(data.threshold_hr) : '',
+        maxHr: data?.max_hr ? String(data.max_hr) : '',
+        thresholdPace: data?.threshold_pace_s_per_km ? paceWords(data.threshold_pace_s_per_km) : '',
+      })),
   ]);
   const firstName = client.first_name_hint?.trim() || client.email.split('@')[0] || 'her';
 
@@ -453,6 +467,7 @@ export default async function ClientOverview({ params }: { params: Promise<{ id:
           waiting={gated.waiting}
         />
         <FuelSettingsCard clientId={id} settings={fuelSettings} />
+        <ZonesCard clientId={id} saved={zones} linked={Boolean(companion.icuId)} />
         <PowerLadderCard
           clientId={id}
           ladder={ladder}

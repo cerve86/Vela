@@ -4,7 +4,9 @@ import {
   WATCH_DAYS_AHEAD,
   appleActivityFor,
   athleteZones,
+  hasVelaZones,
   watchPlanFor,
+  zonesFromVela,
   type AthleteZones,
   type IcuSportSettingsLike,
   type WatchPlan,
@@ -23,10 +25,12 @@ import { ICU_ID, icuGet, icuKey } from '@/lib/intervals';
  * `from` is her own today, from the phone: the server's UTC date is yesterday for half the
  * world at breakfast. It must be within two days of the server's.
  *
- * Heart-rate and pace targets use her zones from intervals.icu (Run settings for runs,
- * walks and hikes; Ride for rides) when her coach has linked her there. Without them a
- * plain "Z2 HR" goes as the watch's own zone 2 and relative targets are left off;
- * `zones` says which, so the app can say so.
+ * Heart-rate and pace targets use her zones. For runs, walks and hikes that is what her
+ * coach set on her page in the portal (threshold heart rate, maximum, threshold pace) when
+ * any of it is set, and otherwise her intervals.icu Run settings when her coach has linked
+ * her there; rides use intervals.icu's Ride settings, since Vela's zones are running zones.
+ * Without any, a plain "Z2 HR" goes as the watch's own zone 2 and relative targets are
+ * left off. `zones` says which, so the app can say so.
  */
 export async function GET(req: Request) {
   const { supabase, userId, refused } = await requireUser(req);
@@ -46,7 +50,7 @@ export async function GET(req: Request) {
   const from = ymd(fromMs);
   const to = ymd(fromMs + WATCH_DAYS_AHEAD * day);
 
-  const [{ data: rows, error }, { data: profile }] = await Promise.all([
+  const [{ data: rows, error }, { data: profile }, { data: client }] = await Promise.all([
     supabase
       .from('sessions')
       .select('id, title, discipline, scheduled_date, status, program_days(notes, watch_steps)')
@@ -59,6 +63,11 @@ export async function GET(req: Request) {
       .from('companion_profiles')
       .select('intervals_icu_id')
       .eq('client_id', clientId)
+      .maybeSingle(),
+    supabase
+      .from('clients')
+      .select('threshold_hr, max_hr, threshold_pace_s_per_km')
+      .eq('id', clientId)
       .maybeSingle(),
   ]);
   // A failed read must not empty her watch: the app keeps what it has on a non-200.
@@ -79,7 +88,14 @@ export async function GET(req: Request) {
     };
   });
 
-  // Her zones, only for the sports this week has, and only when intervals.icu answers.
+  // Her zones: what her coach set in Vela, else intervals.icu's, only for the sports this
+  // week has, and only when intervals.icu answers.
+  const vela = {
+    thresholdHr: client?.threshold_hr ?? null,
+    maxHr: client?.max_hr ?? null,
+    thresholdPaceSecPerKm: client?.threshold_pace_s_per_km ?? null,
+  };
+  const fromVela = hasVelaZones(vela);
   const key = icuKey();
   const icuId = profile?.intervals_icu_id?.trim();
   const linked = Boolean(key && icuId && ICU_ID.test(icuId));
@@ -92,7 +108,7 @@ export async function GET(req: Request) {
     return r.ok ? athleteZones(r.data) : null;
   };
   const [run, ride] = await Promise.all([
-    sessions.length ? zonesFor('Run') : null,
+    fromVela ? zonesFromVela(vela) : sessions.length ? zonesFor('Run') : null,
     needsRide ? zonesFor('Ride') : null,
   ]);
 
@@ -107,7 +123,12 @@ export async function GET(req: Request) {
   return NextResponse.json({
     from,
     to,
-    zones: hasZones(run) || hasZones(ride) ? 'intervals.icu' : 'watch',
+    zones:
+      fromVela && hasZones(run)
+        ? 'vela'
+        : hasZones(run) || hasZones(ride)
+          ? 'intervals.icu'
+          : 'watch',
     plans,
   });
 }

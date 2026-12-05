@@ -5,9 +5,14 @@ import {
   alertFor,
   appleActivityFor,
   athleteZones,
+  hasVelaZones,
+  paceWords,
   parseWatchSteps,
+  readPace,
   readTarget,
   watchPlanFor,
+  zoneRows,
+  zonesFromVela,
   type AthleteZones,
   type WatchPlanInput,
 } from './appleWorkout.ts';
@@ -93,6 +98,91 @@ describe('athleteZones', () => {
     assert.equal(ZONES.thresholdSpeed, 3.846);
     const odd = athleteZones({ lthr: 17, hr_zones: [160, 150, 140], threshold_pace: 260 });
     assert.deepEqual(odd, NO_ZONES);
+  });
+});
+
+describe('zonesFromVela', () => {
+  const VELA = { thresholdHr: 170, maxHr: 190, thresholdPaceSecPerKm: 270 };
+
+  it("draws seven heart-rate zones from threshold, Friel's, up to her maximum", () => {
+    const z = zonesFromVela(VELA);
+    assert.deepEqual(z.hrZones, [144, 152, 161, 169, 175, 181, 190]);
+    assert.equal(z.lthr, 170);
+    assert.equal(z.maxHr, 190);
+  });
+
+  it('runs the top zone 15% past threshold when her maximum is not set, or is too low', () => {
+    assert.equal(zonesFromVela({ ...VELA, maxHr: null }).hrZones?.at(-1), 196);
+    assert.equal(zonesFromVela({ ...VELA, maxHr: 180 }).hrZones?.at(-1), 196);
+  });
+
+  it('turns threshold pace into speed, with pace zones around it', () => {
+    const z = zonesFromVela(VELA);
+    assert.ok(Math.abs(z.thresholdSpeed! - 1000 / 270) < 1e-9);
+    assert.equal(z.paceZones?.length, 7);
+    assert.equal(z.paceZones?.[3], 100);
+  });
+
+  it('gives the watch the same targets it would get from intervals.icu', () => {
+    const z = zonesFromVela(VELA);
+    assert.deepEqual(alertFor({ kind: 'hrZone', from: 2, to: 2 }, z, 'running'), {
+      kind: 'heartRate',
+      min: 145,
+      max: 152,
+    });
+    const z4 = alertFor({ kind: 'paceZone', from: 4, to: 4 }, z, 'running');
+    assert.equal(z4?.kind, 'speed');
+    assert.ok(z4?.kind === 'speed' && Math.abs(z4.max - 1000 / 270) < 0.01);
+  });
+
+  it('keeps what is set and leaves the rest to the watch', () => {
+    const hrOnly = zonesFromVela({ thresholdHr: 165, maxHr: null, thresholdPaceSecPerKm: null });
+    assert.equal(hrOnly.thresholdSpeed, null);
+    assert.equal(hrOnly.paceZones, null);
+    assert.equal(hrOnly.hrZones?.length, 7);
+    const paceOnly = zonesFromVela({ thresholdHr: null, maxHr: null, thresholdPaceSecPerKm: 300 });
+    assert.equal(paceOnly.hrZones, null);
+    assert.deepEqual(zonesFromVela(null), NO_ZONES);
+  });
+
+  it('knows when the coach has set any of them', () => {
+    assert.equal(hasVelaZones(VELA), true);
+    assert.equal(
+      hasVelaZones({ thresholdHr: null, maxHr: 188, thresholdPaceSecPerKm: null }),
+      true,
+    );
+    assert.equal(
+      hasVelaZones({ thresholdHr: null, maxHr: null, thresholdPaceSecPerKm: null }),
+      false,
+    );
+    assert.equal(hasVelaZones(null), false);
+  });
+});
+
+describe('zoneRows', () => {
+  it('reads her zones as a coach would: bpm, and pace slow to fast', () => {
+    const rows = zoneRows(
+      zonesFromVela({ thresholdHr: 170, maxHr: 190, thresholdPaceSecPerKm: 270 }),
+    );
+    assert.deepEqual(rows.hr[0], { zone: 'Z1', range: 'under 145 bpm' });
+    assert.deepEqual(rows.hr[1], { zone: 'Z2', range: '145–152 bpm' });
+    assert.deepEqual(rows.hr[6], { zone: 'Z7', range: '182–190 bpm' });
+    assert.deepEqual(rows.pace[0], { zone: 'Z1', range: 'slower than 5:48 /km' });
+    assert.deepEqual(rows.pace[3], { zone: 'Z4', range: '4:46–4:30 /km' });
+    assert.deepEqual(rows.pace[6], { zone: 'Z7', range: 'faster than 4:02 /km' });
+    assert.deepEqual(zoneRows(NO_ZONES), { hr: [], pace: [] });
+  });
+});
+
+describe('readPace and paceWords', () => {
+  it('reads a pace the way a coach types it', () => {
+    for (const t of ['4:30', '4:30/km', '4:30 /km', '4.30', '270']) assert.equal(readPace(t), 270);
+    for (const t of ['4:75', 'easy', '', '0:00', '4']) assert.equal(readPace(t), null);
+  });
+
+  it('writes one back', () => {
+    assert.equal(paceWords(270), '4:30');
+    assert.equal(paceWords(305.6), '5:06');
   });
 });
 

@@ -68,8 +68,14 @@ export interface WatchLastSync {
   unguided: number;
   /** Targets the watch could not take, e.g. "75-80% LTHR" without her zones. */
   dropped: string[];
-  zones: 'intervals.icu' | 'watch';
+  zones: WatchZones;
 }
+
+/**
+ * Where her zones came from: what her coach set in Vela, her intervals.icu settings, or
+ * none (the watch's own heart-rate zones, and no relative targets).
+ */
+export type WatchZones = 'vela' | 'intervals.icu' | 'watch';
 
 export async function lastWatchSync(): Promise<WatchLastSync | null> {
   const key = await userKey(LAST_KEY);
@@ -87,7 +93,7 @@ export type WatchOutcome =
 interface WatchWeek {
   from: string;
   to: string;
-  zones: 'intervals.icu' | 'watch';
+  zones: WatchZones;
   plans: WatchPlan[];
 }
 

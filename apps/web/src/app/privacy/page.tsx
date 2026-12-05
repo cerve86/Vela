@@ -74,6 +74,11 @@ export default function PrivacyPage() {
           pain or symptom answers you give before and after it.
         </p>
         <p>
+          <strong>Training zones.</strong> If your coach sets them: your heart rate at threshold,
+          your maximum heart rate and your threshold pace. Vela works your heart-rate and pace zones
+          out from them, for the targets on your watch.
+        </p>
+        <p>
           <strong>Check-ins.</strong> Your daily check-in (sleep, legs, energy and how your last
           session felt), the suggestion it gave, and the weekly questions. The Vela app and the Vela
           companion save the same check-in, so you answer once.
@@ -132,7 +137,8 @@ export default function PrivacyPage() {
         <p>
           <strong>Apple Watch.</strong> If you turn it on in your profile, Vela puts your coming
           sessions into the Workout app on your watch, with the pace and heart-rate targets your
-          coach set. Nothing is read back from the watch except through Apple Health.
+          coach set, in your own zones. Nothing is read back from the watch except through Apple
+          Health.
         </p>
         <p>
           <strong>Strava.</strong> If you connect it, the runs and rides you record there are
@@ -141,8 +147,8 @@ export default function PrivacyPage() {
         </p>
         <p>
           <strong>intervals.icu.</strong> If your coach works with it, your planned sessions are
-          sent to your intervals.icu calendar, and your training zones are read from it to set the
-          targets on your watch.
+          sent to your intervals.icu calendar. Unless your coach has set your training zones in
+          Vela, they are read from your intervals.icu settings to set the targets on your watch.
         </p>
         <p>
           <strong>Barcodes.</strong> When you scan a food, only the barcode number is sent to Open

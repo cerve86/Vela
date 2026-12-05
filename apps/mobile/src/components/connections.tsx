@@ -380,7 +380,7 @@ function AppleWatchRow({ divider }: { divider: ReactNode }) {
   if (ready && on && allowed && last) {
     if (last.dropped.length)
       notes.push(
-        `Left off on the watch: ${last.dropped.slice(0, 3).join(', ')}${last.dropped.length > 3 ? '…' : ''}. These need your zones from intervals.icu.`,
+        `Left off on the watch: ${last.dropped.slice(0, 3).join(', ')}${last.dropped.length > 3 ? '…' : ''}. These need your zones, which ${coach.ref} sets in Vela.`,
       );
     else if (last.zones === 'watch' && last.onWatch > 0)
       notes.push('Heart-rate zones are your watch’s own.');

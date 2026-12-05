@@ -118,9 +118,13 @@ puts them there itself, with Apple's WorkoutKit. She turns on **Apple Watch** in
 (`GET /api/app/watch-workouts`) whenever it opens, and schedules each run, ride, walk or
 hike in the watch's Workout app on its day. The same watch steps become the warm-up,
 work and recovery blocks and cool-down, with each target as an alert: zones and
-percentages turn into her own bpm and paces from her intervals.icu Run (or Ride) settings
-when she is linked; without them a plain `Z2 HR` uses the watch's own zone 2 and other
-relative targets are left off, and the app tells her which. A run with no steps goes as one
+percentages turn into her own bpm and paces. For runs, walks and hikes those come from the
+three numbers her coach sets in the portal's **Training zones** card (threshold heart rate,
+maximum, threshold pace; `clients.threshold_hr`, `max_hr`, `threshold_pace_s_per_km`), from
+which `zonesFromVela` draws Friel's seven running zones; when none is set, from her
+intervals.icu Run settings if she is linked there. Rides use her intervals.icu Ride
+settings. Without any, a plain `Z2 HR` uses the watch's own zone 2 and other relative
+targets are left off, and the app tells her which. A run with no steps goes as one
 timed step from the notes ("45 min"). Apple caps how many workouts one app keeps on the
 watch, so the soonest go first. This needs no intervals.icu sending, and works alongside
 it. The conversion is `watchPlanFor` in `packages/shared/src/appleWorkout.ts` (tested), the

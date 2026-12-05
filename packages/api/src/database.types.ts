@@ -541,6 +541,7 @@ export type Database = {
           height_cm: number | null
           id: string
           last_name_hint: string | null
+          max_hr: number | null
           onboarded_at: string | null
           pain_thresholds: Json
           pf_gate: boolean
@@ -550,6 +551,8 @@ export type Database = {
           sex: string | null
           started_on: string
           status: Database["public"]["Enums"]["client_status"]
+          threshold_hr: number | null
+          threshold_pace_s_per_km: number | null
           updated_at: string
           weeks_postpartum: number | null
         }
@@ -568,6 +571,7 @@ export type Database = {
           height_cm?: number | null
           id?: string
           last_name_hint?: string | null
+          max_hr?: number | null
           onboarded_at?: string | null
           pain_thresholds?: Json
           pf_gate?: boolean
@@ -577,6 +581,8 @@ export type Database = {
           sex?: string | null
           started_on?: string
           status?: Database["public"]["Enums"]["client_status"]
+          threshold_hr?: number | null
+          threshold_pace_s_per_km?: number | null
           updated_at?: string
           weeks_postpartum?: number | null
         }
@@ -595,6 +601,7 @@ export type Database = {
           height_cm?: number | null
           id?: string
           last_name_hint?: string | null
+          max_hr?: number | null
           onboarded_at?: string | null
           pain_thresholds?: Json
           pf_gate?: boolean
@@ -604,6 +611,8 @@ export type Database = {
           sex?: string | null
           started_on?: string
           status?: Database["public"]["Enums"]["client_status"]
+          threshold_hr?: number | null
+          threshold_pace_s_per_km?: number | null
           updated_at?: string
           weeks_postpartum?: number | null
         }
