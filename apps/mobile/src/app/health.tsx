@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { METRIC_META, type MetricType } from '@vela/api';
 import { Body, Button, Card, Display, Pill, Screen } from '@/components/kit';
 import { useTheme } from '@/theme';
+import { useCoachName } from '@/lib/session';
 import {
   READ_PERMISSION_LABELS,
   isHealthAvailable,
@@ -25,6 +26,7 @@ const SHOWN: MetricType[] = ['weight_kg', 'resting_hr', 'hrv_ms', 'steps', 'vo2m
  */
 export default function HealthScreen() {
   const t = useTheme();
+  const coach = useCoachName();
   const router = useRouter();
   const insets = useSafeAreaInsets();
 
@@ -85,7 +87,7 @@ export default function HealthScreen() {
       >
         <Display size={30}>Apple Health</Display>
         <Body size={14} color={t.textSecondary} style={{ lineHeight: 20 }}>
-          Vela reads a few measurements so your physio can see how training is landing against your
+          Vela reads a few measurements so {coach.ref} can see how training is landing against your
           sleep, resting heart rate and weight. It never writes to Apple Health, and it never reads
           anything not listed here.
         </Body>
@@ -153,8 +155,7 @@ export default function HealthScreen() {
             <ActivityIndicator color={t.brand[600]} />
           ) : metrics.data.length === 0 ? (
             <Body size={13} color={t.textSecondary}>
-              Nothing yet. Once connected, your readings appear here and on your physio&apos;s
-              dashboard.
+              Nothing yet. Once connected, your readings appear here and on {coach.poss} dashboard.
             </Body>
           ) : (
             <View style={{ gap: t.space.md }}>
@@ -178,7 +179,7 @@ export default function HealthScreen() {
                             ? 'Apple Health'
                             : m.source === 'manual'
                               ? 'Entered manually'
-                              : 'Recorded by your physio'
+                              : `Recorded by ${coach.ref}`
                           : 'No data'}
                       </Body>
                     </View>

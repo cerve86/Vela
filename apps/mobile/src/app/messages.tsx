@@ -17,7 +17,7 @@ import { Rise, Tap } from '@/components/motion';
 import { VelaMark } from '@/components/brand';
 import { Illustration } from '@/components/Illustration';
 import { useTheme } from '@/theme';
-import { useSession } from '@/lib/session';
+import { useCoachName, useSession } from '@/lib/session';
 import { supabase } from '@/lib/supabase';
 
 /**
@@ -32,6 +32,7 @@ import { supabase } from '@/lib/supabase';
  */
 export default function MessagesScreen() {
   const t = useTheme();
+  const coach = useCoachName();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { client } = useSession();
@@ -142,7 +143,7 @@ export default function MessagesScreen() {
           </View>
           <View style={{ flex: 1 }}>
             <Body size={15} weight="semibold">
-              Your physiotherapist
+              {coach.name ?? 'Your coach'}
             </Body>
             <Body size={11} color={t.textSecondary}>
               Replies land here, not by email
@@ -227,7 +228,7 @@ export default function MessagesScreen() {
             value={draft}
             onChangeText={setDraft}
             multiline
-            placeholder="Write to your physio"
+            placeholder={`Write to ${coach.ref}`}
             placeholderTextColor={t.textMuted}
             accessibilityLabel="Message"
             style={{

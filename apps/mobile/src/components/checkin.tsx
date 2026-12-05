@@ -4,29 +4,27 @@ import { Body, Card } from '@/components/kit';
 import { useTheme } from '@/theme';
 
 /**
- * The check-in card: the one place the app asks how it is going, not just what was done.
+ * The week's questions on Today, while they are unanswered: the one place the app asks
+ * how the training is going, not just what was done.
+ *
+ * The daily check-in is not here: it is the verdict at the top of Today, where tapping it
+ * opens the check-in. This card is the weekly reflection (app/wellness.tsx), which her
+ * check-ins mostly fill in already, so it only asks her to confirm.
  *
  * The sentence is built from the week so far and the goal she gave, so it reads as a
- * question about her rather than a prompt about the app. The button leads to the daily
- * check-in (app/checkin.tsx), the same four questions as the companion's.
+ * question about her rather than a prompt about the app.
  */
 export function CheckInCard({
   completed,
   due,
   goal,
   hasWrittenPlan = false,
-  readGiven,
-  wellnessDue = false,
 }: {
   completed: number;
   due: number;
   goal: string | null;
   /** On a written programme or a weekly plan, "no sessions" is not "a quiet week". */
   hasWrittenPlan?: boolean;
-  /** She has checked in today, here or in the companion. */
-  readGiven: boolean;
-  /** This week's wellness questions are not answered yet. */
-  wellnessDue?: boolean;
 }) {
   const t = useTheme();
   const router = useRouter();
@@ -48,13 +46,8 @@ export function CheckInCard({
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
         <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: '#7C3AED' }} />
         <Body size={11} weight="medium" color={t.textSecondary} style={{ letterSpacing: 0.6 }}>
-          CHECK-IN
+          THIS WEEK&apos;S QUESTIONS
         </Body>
-        {readGiven && (
-          <Body size={11} color={t.textMuted} style={{ marginLeft: 'auto' }}>
-            Checked in today
-          </Body>
-        )}
       </View>
       <Text
         style={{
@@ -68,7 +61,7 @@ export function CheckInCard({
         {week} {ask}
       </Text>
       <Pressable
-        onPress={() => router.push('/checkin')}
+        onPress={() => router.push('/wellness')}
         accessibilityRole="button"
         style={({ pressed }) => ({
           marginTop: 16,
@@ -80,28 +73,9 @@ export function CheckInCard({
         })}
       >
         <Text style={{ fontFamily: t.font.displaySemi, fontSize: 15.5, color: '#FFFFFF' }}>
-          {readGiven ? 'Update my check-in →' : 'Start check-in →'}
+          Answer this week&apos;s questions →
         </Text>
       </Pressable>
-      {wellnessDue && (
-        <Pressable
-          onPress={() => router.push('/wellness')}
-          accessibilityRole="button"
-          style={({ pressed }) => ({
-            marginTop: 10,
-            borderWidth: 1.5,
-            borderColor: '#7C3AED',
-            borderRadius: t.radius.pill,
-            paddingVertical: 13,
-            alignItems: 'center',
-            opacity: pressed ? 0.85 : 1,
-          })}
-        >
-          <Text style={{ fontFamily: t.font.displaySemi, fontSize: 15, color: '#7C3AED' }}>
-            This week&apos;s questions →
-          </Text>
-        </Pressable>
-      )}
     </Card>
   );
 }

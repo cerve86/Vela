@@ -44,7 +44,7 @@ import {
   RPE_WORD,
 } from '@/components/scales';
 import { useTheme } from '@/theme';
-import { useSession } from '@/lib/session';
+import { useCoachName, useSession } from '@/lib/session';
 import { useFuelCards, useLuteal, useSessionMeta, useSessionPlan, useWeightKg } from '@/lib/data';
 import { clock, useSessionLog } from '@/lib/sessionLog';
 import { freshnessFromToday, useTodayCheckin } from '@/lib/checkin';
@@ -66,6 +66,7 @@ const rpeColor = (n: number) => (n <= 3 ? '#0E9F6E' : n <= 6 ? '#E8A200' : '#C41
 
 export default function SessionScreen() {
   const t = useTheme();
+  const coach = useCoachName();
   const router = useRouter();
   // Presented as a sheet, which never reaches the status bar.
   const insets = useSafeAreaInsets();
@@ -210,7 +211,7 @@ export default function SessionScreen() {
           <Display size={28}>Rest today</Display>
           <Card style={{ borderRadius: 22 }}>
             <Body size={15} style={{ lineHeight: 22 }}>
-              Your physio has been told and will be in touch. Nothing to do now but rest.
+              {coach.Ref} has been told and will be in touch. Nothing to do now but rest.
             </Body>
           </Card>
           <Button label="Done" onPress={() => router.back()} />
@@ -342,7 +343,7 @@ export default function SessionScreen() {
             </Body>
           )}
           <Button
-            label={acute !== 'none' ? 'Tell my physio' : 'Start'}
+            label={acute !== 'none' ? `Tell ${coach.ref}` : 'Start'}
             onPress={() => void start()}
           />
           <Button label="Not now" variant="secondary" onPress={() => router.back()} />
@@ -482,8 +483,7 @@ export default function SessionScreen() {
 
           {waiting > 0 && (
             <Body size={12.5} color={t.textSecondary} style={{ textAlign: 'center' }}>
-              {waiting === 1 ? 'One movement waits' : `${waiting} movements wait`} for your
-              physio&apos;s go-ahead.
+              {`${waiting === 1 ? 'One movement waits' : `${waiting} movements wait`} for ${coach.poss} go-ahead.`}
             </Body>
           )}
 
@@ -497,7 +497,7 @@ export default function SessionScreen() {
             </Card>
           )}
 
-          <Button label="Done — tell my physio how it went" onPress={() => finish(false)} />
+          <Button label={`Done — tell ${coach.ref} how it went`} onPress={() => finish(false)} />
           <Tap
             onPress={() => finish(true)}
             style={{
@@ -525,7 +525,7 @@ export default function SessionScreen() {
         {sent ? (
           <CelebrationCard
             title={completion === 'none' ? 'Sent' : 'Done'}
-            message={`${clock(log.elapsed)} on the clock. Your physio sees this now.`}
+            message={`${clock(log.elapsed)} on the clock. ${coach.Ref} sees this now.`}
           />
         ) : (
           <Display size={26}>How did it go?</Display>
@@ -671,7 +671,7 @@ export default function SessionScreen() {
                   ? 'Sending…'
                   : log.sendState === 'failed'
                     ? 'Try again'
-                    : 'Send to your physio'
+                    : `Send to ${coach.ref}`
               }
               disabled={log.sendState === 'sending'}
               onPress={() => {
@@ -680,7 +680,7 @@ export default function SessionScreen() {
                   return;
                 }
                 if (asksFuel && (fuelFollowed === null || fuelEnough === null)) {
-                  setNudge('Tell your physio how your fuelling went.');
+                  setNudge(`Tell ${coach.ref} how your fuelling went.`);
                   return;
                 }
                 setNudge(null);

@@ -14,7 +14,7 @@ import {
 } from '@vela/shared';
 import { Body, Button, Card, Display, Pill, Screen } from '@/components/kit';
 import { useTheme } from '@/theme';
-import { useSession } from '@/lib/session';
+import { useCoachName, useSession } from '@/lib/session';
 
 const SYMPTOMS: SymptomFlag[] = ['none', 'pain', 'heaviness', 'dragging', 'leaking'];
 
@@ -28,6 +28,7 @@ const SYMPTOMS: SymptomFlag[] = ['none', 'pain', 'heaviness', 'dragging', 'leaki
  */
 export default function ReadinessScreen() {
   const t = useTheme();
+  const coach = useCoachName();
   const { client } = useSession();
   const weeksPostpartum = client?.weeksPostpartum ?? 0;
   const router = useRouter();
@@ -35,7 +36,10 @@ export default function ReadinessScreen() {
 
   const [load, setLoad] = useState<Record<string, LoadTestResult>>(() =>
     Object.fromEntries(
-      LOAD_TESTS.map((x) => [x.id, { testId: x.id, completed: false, symptom: 'none' as SymptomFlag }]),
+      LOAD_TESTS.map((x) => [
+        x.id,
+        { testId: x.id, completed: false, symptom: 'none' as SymptomFlag },
+      ]),
     ),
   );
   const [strength, setStrength] = useState<Record<string, StrengthTestResult>>(() =>
@@ -85,15 +89,13 @@ export default function ReadinessScreen() {
         keyboardShouldPersistTaps="handled"
       >
         <View>
-          <Display size={30}>Return-to-running check</Display>
+          <Display size={30}>Return to running</Display>
           <Body size={14} color={t.textSecondary} style={{ marginTop: 4, lineHeight: 20 }}>
-            Work through each test with your physio. Stop at the first sign of pain,
-            heaviness, dragging or leaking — that is the result, not a failure.
+            Work through each test with {coach.ref}. Stop at the first sign of pain, heaviness,
+            dragging or leaking — that is the result, not a failure.
           </Body>
           <View style={{ marginTop: t.space.md }}>
-            <Pill tone="brand">
-              {weeksPostpartum} weeks postpartum
-            </Pill>
+            <Pill tone="brand">{weeksPostpartum} weeks postpartum</Pill>
           </View>
         </View>
 
@@ -183,8 +185,8 @@ export default function ReadinessScreen() {
 
         <Card title="Strength">
           <Body size={12} color={t.textMuted} style={{ marginBottom: t.space.md }}>
-            Reps to fatigue, aiming for 20. Falling short here shapes your strength work —
-            it does not hold your running back.
+            Reps to fatigue, aiming for 20. Falling short here shapes your strength work — it does
+            not hold your running back.
           </Body>
           <View style={{ gap: t.space.md }}>
             {STRENGTH_TESTS.map((test) => {
@@ -237,7 +239,11 @@ export default function ReadinessScreen() {
         {submitted && (
           <Card style={{ borderWidth: 1.5, borderColor: verdictColor }}>
             <Pill tone={tone}>{outcome.headline}</Pill>
-            <Body size={14} color={t.textSecondary} style={{ marginTop: t.space.md, lineHeight: 20 }}>
+            <Body
+              size={14}
+              color={t.textSecondary}
+              style={{ marginTop: t.space.md, lineHeight: 20 }}
+            >
               {outcome.detail}
             </Body>
 
@@ -268,19 +274,16 @@ export default function ReadinessScreen() {
 
             <Body size={11} color={t.textMuted} style={{ marginTop: t.space.lg, lineHeight: 16 }}>
               Based on Goom, Donnelly &amp; Brockwell (2019) returning-to-running postnatal
-              guidelines. This is a screening aid shared with your physiotherapist, not a
-              medical clearance.
+              guidelines. This is a screening aid shared with {coach.ref}, not a medical clearance.
             </Body>
           </Card>
         )}
 
         <Button
-          label={submitted ? 'Send to my physio' : 'See my result'}
+          label={submitted ? `Send to ${coach.ref}` : 'See my result'}
           onPress={() => (submitted ? router.back() : setSubmitted(true))}
         />
-        {!submitted && (
-          <Button label="Cancel" variant="secondary" onPress={() => router.back()} />
-        )}
+        {!submitted && <Button label="Cancel" variant="secondary" onPress={() => router.back()} />}
       </ScrollView>
     </Screen>
   );

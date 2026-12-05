@@ -7,7 +7,7 @@ import { Body, Card, Display, Screen } from '@/components/kit';
 import { FuelCardView, SessionFuel } from '@/components/fuelCard';
 import { FuelCheckCard } from '@/components/fuelCheck';
 import { useTheme } from '@/theme';
-import { useSession } from '@/lib/session';
+import { useCoachName, useSession } from '@/lib/session';
 import { useFuelCards, useLuteal, useWeek, useWeightKg } from '@/lib/data';
 
 /**
@@ -18,6 +18,7 @@ import { useFuelCards, useLuteal, useWeek, useWeightKg } from '@/lib/data';
  */
 export function FuelGuide() {
   const t = useTheme();
+  const coach = useCoachName();
   const insets = useSafeAreaInsets();
   const { client } = useSession();
   const week = useWeek();
@@ -88,7 +89,7 @@ export function FuelGuide() {
               <SupplementCard key={s.key} card={s} />
             ))}
             <Body size={12} color={t.textMuted}>
-              No doses here on purpose: your physio sets any amount with you.
+              No doses here on purpose: {coach.ref} sets any amount with you.
             </Body>
           </>
         )}

@@ -18,7 +18,7 @@ import {
 } from '@/components/fuel-kit';
 import { Illustration } from '@/components/Illustration';
 import { useTheme } from '@/theme';
-import { useSession } from '@/lib/session';
+import { useCoachName, useSession } from '@/lib/session';
 import { FuelGuide } from '@/components/fuelGuide';
 import { FuelCheckCard } from '@/components/fuelCheck';
 import { today, useNutrition } from '@/lib/data';
@@ -48,6 +48,7 @@ export default function FuelTab() {
 
 function CalorieDiary() {
   const t = useTheme();
+  const coach = useCoachName();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { client } = useSession();
@@ -252,8 +253,8 @@ function CalorieDiary() {
                     color={t.textSecondary}
                     style={{ marginTop: 12, lineHeight: 18 }}
                   >
-                    Your physio has not set targets yet. Logging still works — the bars appear once
-                    she does.
+                    {coach.Ref} has not set targets yet. Logging still works — the bars appear once
+                    they are set.
                   </Body>
                 ) : (
                   <View style={{ gap: 13, marginTop: 18 }}>

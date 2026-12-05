@@ -6,6 +6,7 @@ import { Body, Screen } from '@/components/kit';
 import { Prose } from '@/components/prose';
 import { useTheme } from '@/theme';
 import { useAssignedProgram } from '@/lib/data';
+import { useCoachName } from '@/lib/session';
 
 /**
  * A written programme, read through.
@@ -17,6 +18,7 @@ import { useAssignedProgram } from '@/lib/data';
  */
 export default function ProgramScreen() {
   const t = useTheme();
+  const coach = useCoachName();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const assigned = useAssignedProgram();
@@ -82,8 +84,8 @@ export default function ProgramScreen() {
             ) : null}
             <Prose body={program.body} />
             <Body size={12.5} color={t.textMuted} style={{ textAlign: 'center', marginTop: 8 }}>
-              Written by your physio. If anything is unclear, or feels heavy or dragging, tell her
-              in Messages.
+              Written by {coach.ref}. If anything is unclear, or feels heavy or dragging, say so in
+              Messages.
             </Body>
           </>
         ) : (
@@ -103,7 +105,7 @@ export default function ProgramScreen() {
             <Body size={14} color={t.textSecondary} style={{ lineHeight: 20 }}>
               {assigned.loading
                 ? 'Loading…'
-                : 'Nothing written for you at the moment. When your physio assigns one, it appears here and on Today.'}
+                : `Nothing written for you at the moment. When ${coach.ref} assigns one, it appears here and on Today.`}
             </Body>
           </>
         )}

@@ -18,12 +18,12 @@ import { cycleDay } from '@vela/shared';
 import { Body, Button, Card, Display, Screen } from '@/components/kit';
 import { ChoiceChips } from '@/components/scales';
 import { useTheme } from '@/theme';
-import { useSession } from '@/lib/session';
+import { useCoachName, useSession } from '@/lib/session';
 import { supabase } from '@/lib/supabase';
 import { today } from '@/lib/data';
 
 /** Bump when the consent wording changes; a grant covers only the version she read. */
-const CYCLE_POLICY_VERSION = '2026-10-25';
+const CYCLE_POLICY_VERSION = '2026-12-05';
 
 const STATUSES: CycleStatus[] = [
   'regular',
@@ -48,15 +48,16 @@ const pretty = (iso: string) =>
   });
 
 /**
- * Cycle and menopause context, shared with her physio only if she chooses.
+ * Cycle and menopause context, shared with her coach only if she chooses.
  *
  * It is special-category health data, so it has its own consent, separate from the
- * health-data consent she gave at sign-up. It never changes a session: her physio reads
+ * health-data consent she gave at sign-up. It never changes a session: her coach reads
  * it beside her load and wellness, because effort can feel different across a cycle.
  * Stopping deletes everything recorded here.
  */
 export default function CycleScreen() {
   const t = useTheme();
+  const coach = useCoachName();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { client } = useSession();
@@ -100,7 +101,7 @@ export default function CycleScreen() {
     if (!client) return;
     Alert.alert(
       'Stop sharing?',
-      'Your physio will no longer see your cycle context, and everything recorded here is deleted.',
+      `${coach.Ref} will no longer see your cycle context, and everything recorded here is deleted.`,
       [
         { text: 'Keep sharing', style: 'cancel' },
         {
@@ -130,7 +131,7 @@ export default function CycleScreen() {
       >
         <Display size={28}>Your cycle</Display>
         <Body size={14} color={t.textSecondary} style={{ lineHeight: 20 }}>
-          Optional. Effort can feel different across a cycle and around menopause, so your physio
+          Optional. Effort can feel different across a cycle and around menopause, so {coach.ref}{' '}
           can read it beside your training. It never changes a session.
         </Body>
 
@@ -144,8 +145,8 @@ export default function CycleScreen() {
               </Body>
               <Body size={13.5} color={t.textSecondary} style={{ marginTop: 8, lineHeight: 20 }}>
                 I agree that Vela may store whether I have periods, the days they start, or that I
-                am in perimenopause or menopause, and share it with my physiotherapist as context
-                for my training. I can stop at any time from this screen, which deletes it.
+                am in perimenopause or menopause, and share it with my coach as context for my
+                training. I can stop at any time from this screen, which deletes it.
               </Body>
             </Card>
             {error && (

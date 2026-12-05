@@ -9,6 +9,7 @@ import {
 } from '@vela/shared';
 import { Body, Card } from '@/components/kit';
 import { useTheme } from '@/theme';
+import { useCoachName } from '@/lib/session';
 import { useFuelChecks } from '@/lib/data';
 
 const day = (iso: string) =>
@@ -25,6 +26,7 @@ const day = (iso: string) =>
  */
 export function FuelCheckCard() {
   const t = useTheme();
+  const coach = useCoachName();
   const checks = useFuelChecks(28);
 
   useFocusEffect(
@@ -44,7 +46,7 @@ export function FuelCheckCard() {
       {sum.answered === 0 ? (
         <Body size={13.5} color={t.textSecondary} style={{ marginTop: 8, lineHeight: 19 }}>
           After a long run, a quality session or a strength day, Vela asks how your fuelling went.
-          Your answers show here, and your physio sees them too.
+          Your answers show here, and {coach.ref} sees them too.
         </Body>
       ) : (
         <>
@@ -58,7 +60,7 @@ export function FuelCheckCard() {
                 sum.short > 0 ? `ran short ${times(sum.short)}` : null,
                 sum.gut > 0 ? `stomach trouble ${times(sum.gut)}` : null,
               ])}
-              . Worth a word with your physio.
+              . Worth a word with {coach.ref}.
             </Body>
           )}
           <View style={{ marginTop: 12, gap: 8 }}>
