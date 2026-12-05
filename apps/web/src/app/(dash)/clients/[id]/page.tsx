@@ -690,9 +690,11 @@ export default async function ClientOverview({ params }: { params: Promise<{ id:
           unit="of 28 slots"
           bar={<FillBar ratio={mealsLogged / 28} color="var(--series-3)" />}
           caption={
-            mealsLogged === 0
-              ? 'Four slots a day'
-              : `${Math.round((mealsLogged / 28) * 100)}% of the week's slots`
+            !fuelSettings.calorieTracking || fuelSettings.restrictivePattern
+              ? 'Food log off: Fuel shows fuelling only'
+              : mealsLogged === 0
+                ? 'Four slots a day'
+                : `${Math.round((mealsLogged / 28) * 100)}% of the week's slots`
           }
           href={`/clients/${id}/nutrition`}
         />

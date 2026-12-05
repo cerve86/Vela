@@ -1,20 +1,28 @@
 import { useCallback } from 'react';
-import { useFocusEffect } from 'expo-router';
-import { ScrollView, View } from 'react-native';
+import { Link, useFocusEffect } from 'expo-router';
+import { Pressable, ScrollView, View } from 'react-native';
+import { ChevronRight, Utensils } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { fuelForSession, type FuelCard } from '@vela/shared';
 import { Body, Card, Display, Screen } from '@/components/kit';
 import { FuelCardView, SessionFuel } from '@/components/fuelCard';
 import { FuelCheckCard } from '@/components/fuelCheck';
 import { useTheme } from '@/theme';
-import { useCoachName, useSession } from '@/lib/session';
-import { useFuelCards, useLuteal, useWeek, useWeightKg } from '@/lib/data';
+import { hasFoodLog, useCoachName, useSession } from '@/lib/session';
+import {
+  today as todayIso,
+  useFuelCards,
+  useLuteal,
+  useNutrition,
+  useWeek,
+  useWeightKg,
+} from '@/lib/data';
 
 /**
- * Fuel, without counting: today's card from the session, or the plate reminder on a day
- * without one, and the supplement cards her physio has published. No diary, no ring, no
+ * Fuel: fuelling for training. Today's card from the session, or the plate reminder on a
+ * day without one, and the supplement cards her coach has published. No diary and no
  * numbers on the face — amounts sit behind a tap, and not at all for a client flagged for
- * restrictive patterns.
+ * restrictive patterns. Where her coach has turned the food log on, one card opens it.
  */
 export function FuelGuide() {
   const t = useTheme();
@@ -72,6 +80,8 @@ export function FuelGuide() {
             ))}
           </>
         )}
+
+        {hasFoodLog(client) && <FoodLogCard />}
 
         <FuelCheckCard />
 
@@ -133,5 +143,64 @@ function SupplementCard({ card }: { card: FuelCard }) {
         </Body>
       ) : null}
     </Card>
+  );
+}
+
+/**
+ * The way into the food log, with today's total on it. A line, not the diary: Fuel stays
+ * about fuelling, and what she ate is one tap away for the athletes who log it.
+ */
+function FoodLogCard() {
+  const t = useTheme();
+  const nutrition = useNutrition(1);
+  const day = todayIso();
+
+  useFocusEffect(
+    useCallback(() => {
+      nutrition.reload();
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []),
+  );
+
+  const kcal = Math.round(nutrition.data.days.find((d) => d.day === day)?.kcal ?? 0);
+  const target = nutrition.data.target?.kcal ?? null;
+  const line = nutrition.loading
+    ? '…'
+    : kcal === 0
+      ? 'Nothing logged today'
+      : target
+        ? `${kcal.toLocaleString('en-GB')} of ${target.toLocaleString('en-GB')} kcal today`
+        : `${kcal.toLocaleString('en-GB')} kcal today`;
+
+  return (
+    <Link href="/food" asChild>
+      <Pressable accessibilityRole="button" accessibilityLabel={`Food log: ${line}. Open it`}>
+        <Card style={{ borderRadius: 22, paddingVertical: 16 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+            <View
+              style={{
+                width: 38,
+                height: 38,
+                borderRadius: 12,
+                backgroundColor: t.dark ? 'rgba(232,162,0,0.16)' : '#FFF6E3',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <Utensils size={17} color={t.status.warning} strokeWidth={2.1} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Body size={15} weight="semibold">
+                Food log
+              </Body>
+              <Body size={12.5} color={t.textSecondary} style={{ marginTop: 2 }}>
+                {line}
+              </Body>
+            </View>
+            <ChevronRight size={16} color={t.brand[600]} strokeWidth={2.5} />
+          </View>
+        </Card>
+      </Pressable>
+    </Link>
   );
 }

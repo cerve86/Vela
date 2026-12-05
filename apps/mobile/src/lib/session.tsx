@@ -20,9 +20,13 @@ export interface ClientRecord {
   onboardedAt: string | null;
   /** Her physio's pelvic-floor gate: when on, the question is asked before each session. */
   pfGate: boolean;
-  /** No amounts on her fuelling cards, and no calorie diary. */
+  /** No amounts on her fuelling cards, and no food log. */
   restrictivePattern: boolean;
-  /** The food diary, scanner and calorie ring; off, she sees Fuel for today. */
+  /**
+   * The coach's food-log switch (clients.calorie_tracking): the food log, the scanner and
+   * the kcal totals. Fuel for training shows either way. Read it through hasFoodLog, which
+   * also keeps it off for a client flagged for restrictive patterns.
+   */
   calorieTracking: boolean;
   /**
    * Her coach's first name, as the coach set it in the portal: "Send to Francesca". Null
@@ -211,6 +215,15 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
 export function useSession() {
   return useContext(Ctx);
+}
+
+/**
+ * Whether she keeps a food log: her coach turned it on, and she is not flagged for
+ * restrictive patterns (for whom it stays off whatever is set). Off, the app says nothing
+ * about what she ate: Fuel is about fuelling for training, and that shows for everyone.
+ */
+export function hasFoodLog(client: ClientRecord | null): boolean {
+  return client?.calorieTracking === true && client.restrictivePattern !== true;
 }
 
 /**

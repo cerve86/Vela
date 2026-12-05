@@ -19,9 +19,9 @@ export const CHALLENGE_METRICS: { value: ChallengeMetric; label: string; blurb: 
   },
   {
     value: 'fuel_days',
-    label: 'Days eaten well',
+    label: 'Days in the food log',
     blurb:
-      'Counts a day when three of the four meal slots hold something. Energy availability, not calories.',
+      'Counts a day when three of the four meal slots in her food log hold something. Energy availability, not calories. Only athletes with the food log on see it.',
   },
 ];
 
@@ -151,15 +151,13 @@ export async function addParticipants(
   clientIds: string[],
 ): Promise<{ error: string | null }> {
   if (clientIds.length === 0) return { error: null };
-  const { error } = await supabase
-    .from('challenge_participants')
-    .insert(
-      clientIds.map((clientId) => ({
-        challenge_id: challengeId,
-        coach_id: coachId,
-        client_id: clientId,
-      })),
-    );
+  const { error } = await supabase.from('challenge_participants').insert(
+    clientIds.map((clientId) => ({
+      challenge_id: challengeId,
+      coach_id: coachId,
+      client_id: clientId,
+    })),
+  );
   return { error: error?.message ?? null };
 }
 

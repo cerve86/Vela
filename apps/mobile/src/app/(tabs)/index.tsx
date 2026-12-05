@@ -33,7 +33,7 @@ import { CoachMessageCard } from '@/components/coachMessage';
 import { Prose } from '@/components/prose';
 import { Illustration } from '@/components/Illustration';
 import { useTheme } from '@/theme';
-import { useCoachName, useSession } from '@/lib/session';
+import { hasFoodLog, useCoachName, useSession } from '@/lib/session';
 import { useUpdateNeeded } from '@/lib/appVersion';
 import {
   addDays,
@@ -180,9 +180,9 @@ export default function TodayScreen() {
   // rolled-up day rather than summing entries here keeps one definition of a daily total.
   const dayTotals = nutrition.data.days.find((d) => d.day === todayIso);
   const kcal = Math.round(dayTotals?.kcal ?? 0);
-  // Counting is her coach's choice, off unless turned on, and never with a restrictive flag.
-  // Off, Today says nothing about food: fuelling for the session is on the Fuel tab.
-  const counting = client?.calorieTracking === true && client.restrictivePattern !== true;
+  // The food log is her coach's choice, off unless turned on, and never with a restrictive
+  // flag. Off, Today says nothing about food: fuelling for the session is on the Fuel tab.
+  const counting = hasFoodLog(client);
   const target = nutrition.data.target?.kcal ?? null;
   const kcalWords = target
     ? `${Math.max(0, target - kcal).toLocaleString('en-GB')} kcal left`
@@ -315,7 +315,7 @@ export default function TodayScreen() {
               )}
               {counting && (
                 <Pressable
-                  onPress={() => router.push('/(tabs)/nutrition')}
+                  onPress={() => router.push('/food')}
                   accessibilityRole="button"
                   accessibilityLabel={`${kcalWords}. Open your food log`}
                   hitSlop={6}

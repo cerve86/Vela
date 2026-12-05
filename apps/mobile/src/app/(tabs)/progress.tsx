@@ -20,7 +20,7 @@ import { MilestoneBlob } from '@/components/blobs';
 import { VelaIcon } from '@/components/brand';
 import { Illustration } from '@/components/Illustration';
 import { useTheme } from '@/theme';
-import { useCoachName, useSession } from '@/lib/session';
+import { hasFoodLog, useCoachName, useSession } from '@/lib/session';
 import {
   addDays,
   localDay,
@@ -65,12 +65,15 @@ export default function ProgressScreen() {
 
   const history = useHistory(WEEKS_SHOWN);
   const metrics = useMetrics(CHART_METRICS, WEEKS_SHOWN * 7);
-  // The fuel milestone exists only for a client who keeps a food log (her physio's switch,
-  // never with a restrictive-pattern flag). Once earned it stays earned, so it reads the
-  // same sixteen weeks as the other milestones; without a log there is nothing to read.
-  const foodLog = Boolean(client?.calorieTracking && !client.restrictivePattern);
+  // The food-log milestone exists only for a client who keeps a food log (her coach's
+  // switch, never with a restrictive-pattern flag). Once earned it stays earned, so it reads
+  // the same sixteen weeks as the other milestones; without a log there is nothing to read.
+  const foodLog = hasFoodLog(client);
   const nutrition = useNutrition(foodLog ? WEEKS_SHOWN * 7 : 1);
   const challenges = useMyChallenges();
+  // A challenge that counts days in the food log only means something to an athlete who
+  // keeps one; for everyone else it would be a count of meals she isn't asked to log.
+  const together = challenges.data.filter((c) => foodLog || c.challenge.metric !== 'fuel_days');
   const assigned = useAssignedProgram();
   const programme = assigned.data?.kind === 'structured' ? assigned.data : null;
   const programmeSessions = useProgrammeSessions(programme);
@@ -271,7 +274,7 @@ export default function ProgressScreen() {
               </Card>
             </Rise>
 
-            {challenges.data.length > 0 && (
+            {together.length > 0 && (
               <Rise delay={90}>
                 <Card style={{ borderRadius: 22 }}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
@@ -293,7 +296,7 @@ export default function ProgressScreen() {
                   </View>
 
                   <View style={{ gap: 16, marginTop: 14 }}>
-                    {challenges.data.map((c) => (
+                    {together.map((c) => (
                       <ChallengeRow key={c.challenge.id} entry={c} today={todayIso} />
                     ))}
                   </View>
@@ -574,7 +577,7 @@ function MilestoneTile({
       {/*
         12.5/15.5 rather than the handoff's 13.5/17. The prototype's frame is 402pt wide and
         breaks each title over two lines; three tiles inside 375pt leaves ~103pt each, where
-        13.5 pushes "Fuel logged seven days" onto four lines and doubles the tile's height.
+        13.5 pushes "Food logged seven days" onto four lines and doubles the tile's height.
         Dropping a point buys the line back without shrinking the character.
       */}
       <Text
