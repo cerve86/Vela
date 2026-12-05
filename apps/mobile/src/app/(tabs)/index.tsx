@@ -1,18 +1,17 @@
 import { useCallback, useState } from 'react';
 import { Link, useFocusEffect, useRouter } from 'expo-router';
-import { ActivityIndicator, Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
-import { ChevronRight, Frown, Laugh, Meh, Smile, SmilePlus, Utensils } from 'lucide-react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
-  activePlan,
-  CHECKIN_PILL,
-  fuelTypeShort,
-  fuelTypeFor,
-  planMinutes,
-  stateCounts,
-  type RecoveryBand,
-} from '@vela/shared';
-import { VelaIcon as VelaGlyph } from '@/components/brand';
+  ActivityIndicator,
+  Pressable,
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
+import { ChevronRight } from 'lucide-react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { activePlan, planMinutes, stateCounts } from '@vela/shared';
 import {
   Body,
   Button,
@@ -20,6 +19,7 @@ import {
   ChipRow,
   Display,
   DosePill,
+  Pill,
   PlanRow,
   PlanTag,
   Screen,
@@ -28,13 +28,12 @@ import {
 import { VelaIcon } from '@/components/brand';
 import { HeroBand } from '@/components/hero';
 import { Mascot, TrendGauge, type MascotMood } from '@/components/mascot';
-import { RingStat } from '@/components/rings';
 import { CheckInCard } from '@/components/checkin';
 import { CoachMessageCard } from '@/components/coachMessage';
 import { Prose } from '@/components/prose';
 import { Illustration } from '@/components/Illustration';
 import { useTheme } from '@/theme';
-import { useSession } from '@/lib/session';
+import { useCoachName, useSession } from '@/lib/session';
 import { useUpdateNeeded } from '@/lib/appVersion';
 import {
   addDays,
@@ -51,25 +50,31 @@ import {
   useWellnessThisWeek,
 } from '@/lib/data';
 import { useDailyRead } from '@/lib/daily';
-import { checkinBand, useTodayCheckin } from '@/lib/checkin';
+import { checkinVerdict, useTodayCheckin } from '@/lib/checkin';
 import { syncHealthNow } from '@/lib/healthSync';
 import { useVitality } from '@/lib/vitality';
 import { useActivities } from '@/lib/integrations';
 import { ActivityCard } from '@/components/activity-card';
 
 /**
- * Today, rebuilt to the "Coaching App Flow Redesign" prototype.
+ * Today: four things, in the order she needs them.
  *
- * The screen leads with the readiness read rather than the roster of what is scheduled,
- * because the whole point of the redesign is that readiness gates the prescription. The
- * band, the two tiles and the plan card are three answers to one question — how is today,
- * and what does that make of it — in descending order of abstraction.
+ * 1. How today is, in words: the mascot, one sentence, and the check-in's verdict ("Ease
+ *    in · sleep was short"), or the way to check in.
+ * 2. Today's session, with Start.
+ * 3. Her coach's message, while it is unread.
+ * 4. This week, in one card: the calendar, the week's plan and a written programme.
+ *
+ * Then what waits on her (the week's questions), the last recorded activity, and the
+ * return-to-running check for a postpartum athlete. The check-in still gates the
+ * prescription; it just says so in words now, and Start is no longer below the fold.
  */
 export default function TodayScreen() {
   const t = useTheme();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { client } = useSession();
+  const coach = useCoachName();
   const updateNeeded = useUpdateNeeded();
   const wellness = useWellnessThisWeek();
 
@@ -106,7 +111,7 @@ export default function TodayScreen() {
    * Pull to refresh.
    *
    * Everything on this screen is a read of something that can change from elsewhere — a
-   * session logged on another device, a plan the physio just assigned, an overnight
+   * session logged on another device, a plan the coach just assigned, an overnight
    * HealthKit backfill — so the gesture reloads all of it rather than one thing.
    *
    * The spinner is held until every read settles. Dropping it on the first response makes
@@ -146,16 +151,18 @@ export default function TodayScreen() {
     weekly.reload,
   ]);
 
-  // Her name as her physio wrote it on the invite; the email's first word only as a
-  // last resort, which is how "Marta.rossi" once greeted Marta.
+  // Her name as her coach wrote it on the invite; the email's first word only as a last
+  // resort, which is how "Marta.rossi" once greeted Marta.
   const fallback = client?.email.split('@')[0]?.split('.')[0] || 'there';
   const name = client?.firstName ?? fallback.charAt(0).toUpperCase() + fallback.slice(1);
+  const descriptive =
+    assigned.data?.kind === 'descriptive' && assigned.data.body ? assigned.data : null;
   const writtenPlan = Boolean(weekly.data) || assigned.data?.kind === 'descriptive';
   const todayIso = today();
   // The calendar's week, Monday to Sunday, as a programme's is.
   const calendarWeek = useSessionsBetween(mondayOfIso(todayIso), addDays(mondayOfIso(todayIso), 6));
 
-  // Today's session as the readiness tap before it, or the physio's answer, made it.
+  // Today's session as the readiness tap before it, or the coach's answer, made it.
   const todays = week.todaySession;
   const active = activePlan(plan.data, {
     readiness: todays?.readinessBefore ?? null,
@@ -169,47 +176,21 @@ export default function TodayScreen() {
   const started = week.todaySession?.status === 'in_progress';
   const done = week.todaySession?.status === 'completed';
 
-  /**
-   * The dial's colour follows recovery, not readiness.
-   *
-   * Readiness is one of three inputs now, so colouring the ring by it would have the ring
-   * disagree with the number printed beside it whenever sleep or HRV pulled the other way.
-   */
-  const recoveryTone =
-    vitality.recovery.score === null ? t.textMuted : BAND_TONE(t)[vitality.recovery.band];
-  const recoveryToneSoft =
-    vitality.recovery.score === null ? t.textMuted : BAND_TONE_SOFT(t)[vitality.recovery.band];
-
   // `useNutrition(1)` windows to today alone, so `days` holds at most one row. Reading the
   // rolled-up day rather than summing entries here keeps one definition of a daily total.
   const dayTotals = nutrition.data.days.find((d) => d.day === todayIso);
   const kcal = Math.round(dayTotals?.kcal ?? 0);
-  // Counting is her physio's choice, off unless turned on, and never with a restrictive flag.
+  // Counting is her coach's choice, off unless turned on, and never with a restrictive flag.
+  // Off, Today says nothing about food: fuelling for the session is on the Fuel tab.
   const counting = client?.calorieTracking === true && client.restrictivePattern !== true;
   const target = nutrition.data.target?.kcal ?? null;
-
-  // `meal` on a log entry is already the four-slot enum the redesign asks for, so the strip
-  // reads real state rather than a placeholder.
-  const loggedSlots = Object.fromEntries(
-    t.mealSlots.map((s) => [s.key, nutrition.data.entries.some((e) => e.meal === s.key)]),
-  );
-  const slotCount = Object.values(loggedSlots).filter(Boolean).length;
+  const kcalWords = target
+    ? `${Math.max(0, target - kcal).toLocaleString('en-GB')} kcal left`
+    : kcal
+      ? `${kcal.toLocaleString('en-GB')} kcal today`
+      : 'No meals logged yet';
   const weekSoFar = weekAdherence(week.data);
-
-  /** What the ring under the mascot says about today's session. */
-  const activityRing: { value: number | null; label: string } = !week.todaySession
-    ? { value: null, label: 'Rest day' }
-    : done
-      ? { value: 1, label: 'Session done' }
-      : started
-        ? { value: 0.5, label: 'In progress' }
-        : recorded
-          ? { value: 1, label: 'Recorded' }
-          : {
-              value: 0,
-              // A day written as a sentence has no sets to time; its minutes are in the notes.
-              label: active.items.length ? `1 session · ${mins} min` : '1 session',
-            };
+  const verdict = checkin.today ? checkinVerdict(checkin.today) : null;
 
   /**
    * How the day is trending, as one figure: recovery when it has been read, otherwise
@@ -223,6 +204,14 @@ export default function TodayScreen() {
         ? daily.current / 4
         : null;
   const mascotMood: MascotMood = trend !== null && trend < 0.5 ? 'sleep' : 'greeting';
+
+  /** A section of the This week card, set off from the one above it. */
+  const section = {
+    marginTop: 16,
+    paddingTop: 16,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: t.border,
+  } as const;
 
   return (
     <Screen>
@@ -248,20 +237,25 @@ export default function TodayScreen() {
               A newer Vela is waiting
             </Body>
             <Body size={13} color={t.textSecondary} style={{ marginTop: 3, lineHeight: 18 }}>
-              Your physio has added things to your programme that this version can&apos;t show. Open
+              {coach.Ref} has added things to your programme that this version can&apos;t show. Open
               TestFlight and update Vela to see all of it.
             </Body>
           </Card>
         )}
 
+        {/*
+          1. How today is, in words. The mascot and the sentence, then the verdict: what her
+          check-in suggested and why, or the way to check in. No percentages: "Recovery 62%"
+          asked her to interpret a number; "Ease in · sleep was short" doesn't.
+        */}
         <HeroBand>
           <View style={{ paddingTop: insets.top + 10, alignItems: 'center' }}>
-            {/* The mascot, under the trend gauge: how today is going, before any number. */}
             <TrendGauge
               value={trend}
+              size={200}
               tone={trend !== null && trend >= 0.5 ? t.status.good : t.status.seriousFill}
             >
-              <Mascot mood={mascotMood} size={172} />
+              <Mascot mood={mascotMood} size={138} />
             </TrendGauge>
 
             <Text
@@ -275,225 +269,66 @@ export default function TodayScreen() {
                 paddingHorizontal: 8,
               }}
             >
-              {/* The HRV decision-tree read is the coach's: it goes to her portal and her
-                  Claude, never to this screen. Here, a greeting or the recovery note. */}
+              {/* The HRV decision-tree read is the coach's: it goes to the portal and the
+                  coach's Claude, never to this screen. Here, a greeting or the recovery note. */}
               {vitality.recovery.score === null
                 ? greeting(name, daily.current, done, Boolean(week.todaySession), writtenPlan)
                 : vitality.recovery.note}
             </Text>
-            <Body size={11} color={t.textSecondary} style={{ textAlign: 'center', marginTop: 6 }}>
-              {vitality.recovery.score === null
-                ? 'Recovery not read yet'
-                : `Recovery ${vitality.recovery.score}% · ${BAND_WORD[vitality.recovery.band].toLowerCase()}`}
-              {vitality.strain.score > 0 ? ` · effort today ${vitality.strain.score}%` : ''}
-              {vitality.recovery.score !== null && vitality.recovery.estimated
-                ? ' · from how you feel'
-                : ''}
-            </Body>
 
-            <View style={{ flexDirection: 'row', marginTop: 22, width: '100%' }}>
-              <RingStat
-                value={activityRing.value}
-                color={t.status.good}
-                icon={
-                  <VelaGlyph
-                    name="program-block"
-                    size={24}
-                    color={t.status.good}
-                    strokeWidth={2.2}
-                  />
-                }
-                label={activityRing.label}
-                onPress={() =>
-                  router.push(
-                    week.todaySession ? `/session/${week.todaySession.id}` : '/(tabs)/progress',
-                  )
-                }
-                onAdd={() =>
-                  router.push(
-                    week.todaySession ? `/session/${week.todaySession.id}` : '/(tabs)/progress',
-                  )
-                }
-                addLabel="Open today's session"
-              />
-              {counting ? (
-                <RingStat
-                  value={target ? Math.min(1, kcal / target) : kcal > 0 ? 1 : 0}
-                  color="#9A6BFF"
-                  icon={<Utensils size={22} color="#9A6BFF" strokeWidth={2.2} />}
-                  label={
-                    target
-                      ? `${Math.max(0, target - kcal).toLocaleString('en-GB')} kcal left`
-                      : kcal
-                        ? `${kcal.toLocaleString('en-GB')} kcal`
-                        : 'No meals yet'
-                  }
-                  onPress={() => router.push('/(tabs)/nutrition')}
-                  onAdd={() => router.push('/food/add')}
-                  addLabel="Log a meal"
-                />
+            <View
+              style={{
+                flexDirection: 'row',
+                flexWrap: 'wrap',
+                justifyContent: 'center',
+                gap: 8,
+                marginTop: 14,
+                marginBottom: 8,
+              }}
+            >
+              {verdict ? (
+                <Pressable
+                  onPress={() => router.push('/checkin')}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Today: ${verdict}. Update your check-in`}
+                  hitSlop={6}
+                >
+                  <Pill tone="brand">{verdict}</Pill>
+                </Pressable>
               ) : (
-                <RingStat
-                  value={week.todaySession ? 1 : null}
-                  color="#9A6BFF"
-                  icon={<Utensils size={22} color="#9A6BFF" strokeWidth={2.2} />}
-                  label={
-                    week.todaySession
-                      ? `${fuelTypeShort(
-                          fuelTypeFor({
-                            discipline: week.todaySession.discipline,
-                            title: week.todaySession.title,
-                            notes: week.todaySession.dayNotes,
-                            override: week.todaySession.fuelType,
-                          }),
-                        )} fuel`
-                      : 'Build the plate'
-                  }
-                  onPress={() => router.push('/(tabs)/nutrition')}
-                  onAdd={() => router.push('/(tabs)/nutrition')}
-                  addLabel="Fuel for today"
-                />
+                <Pressable
+                  onPress={() => router.push('/checkin')}
+                  accessibilityRole="button"
+                  accessibilityLabel="Check in: how are you today?"
+                  style={({ pressed }) => ({
+                    backgroundColor: t.brand[600],
+                    borderRadius: t.radius.pill,
+                    paddingVertical: 8,
+                    paddingHorizontal: 16,
+                    transform: [{ scale: pressed ? 0.965 : 1 }],
+                  })}
+                >
+                  <Body size={13.5} weight="medium" color="#FFFFFF">
+                    Check in · how are you today?
+                  </Body>
+                </Pressable>
               )}
-              <RingStat
-                value={daily.current === null ? null : (daily.current + 1) / 5}
-                color={daily.current === null ? t.textMuted : t.tide[daily.current]!.tone}
-                icon={
-                  <MoodIcon
-                    level={daily.current}
-                    color={daily.current === null ? t.textMuted : t.tide[daily.current]!.tone}
-                  />
-                }
-                label={
-                  checkin.today
-                    ? checkin.today.verdict === 'rest'
-                      ? 'Rest day'
-                      : CHECKIN_PILL[checkinBand(checkin.today)]
-                    : daily.current === null
-                      ? 'Check in'
-                      : `${t.tide[daily.current]!.label} · ${capitalise(daily.currentWindow ?? daily.openWindow)}`
-                }
-                onPress={() => router.push('/checkin')}
-                onAdd={() => router.push('/checkin')}
-                addLabel="Check in"
-              />
+              {counting && (
+                <Pressable
+                  onPress={() => router.push('/(tabs)/nutrition')}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${kcalWords}. Open your food log`}
+                  hitSlop={6}
+                >
+                  <Pill tone="accent">{kcalWords}</Pill>
+                </Pressable>
+              )}
             </View>
           </View>
         </HeroBand>
 
-        <CoachMessageCard />
-
-        <CheckInCard
-          wellnessDue={!wellness.loading && wellness.data === null && Boolean(client)}
-          completed={weekSoFar.completed}
-          due={weekSoFar.due}
-          goal={client?.goal ?? null}
-          hasWrittenPlan={writtenPlan}
-          readGiven={checkin.today !== null || daily.current !== null}
-        />
-
-        {/* Her calendar: this week in a line, and the way in. */}
-        <Link href={{ pathname: '/calendar', params: { view: 'week', date: todayIso } }} asChild>
-          <Pressable accessibilityRole="button" accessibilityLabel="Open your calendar">
-            <Card style={{ borderRadius: 22, paddingVertical: 16 }}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-                <View
-                  style={{
-                    width: 38,
-                    height: 38,
-                    borderRadius: 12,
-                    backgroundColor: t.brand[50],
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                  }}
-                >
-                  <Text
-                    style={{ fontFamily: t.font.displaySemi, fontSize: 15, color: t.brand[600] }}
-                  >
-                    {Number(todayIso.slice(8, 10))}
-                  </Text>
-                </View>
-                <View style={{ flex: 1 }}>
-                  <Body size={15} weight="semibold">
-                    Your calendar
-                  </Body>
-                  <Body size={12.5} color={t.textSecondary} style={{ marginTop: 2 }}>
-                    {calendarLine(assigned.data, calendarWeek.data, todayIso)}
-                  </Body>
-                </View>
-                <ChevronRight size={16} color={t.brand[600]} strokeWidth={2.5} />
-              </View>
-            </Card>
-          </Pressable>
-        </Link>
-
-        {/* This week's plan from the physio: written on her page or sent from her Claude,
-            read live here. A plan written for a coming week says so. */}
-        {weekly.data ? (
-          <Link href="/weekly" asChild>
-            <Pressable accessibilityRole="button" accessibilityLabel="Read this week's plan">
-              <Card style={{ borderRadius: 22, paddingVertical: 20 }}>
-                <PlanTag label={weeklyLabel(weekly.data.weekStart, todayIso)} tone={t.brand[600]} />
-                <Body size={15} style={{ marginTop: 10, lineHeight: 21 }} numberOfLines={5}>
-                  {weekly.data.body}
-                </Body>
-                <Body size={12} color={t.textMuted} style={{ marginTop: 8 }}>
-                  {`Updated ${friendlyDate(localDay(weekly.data.updatedAt), todayIso)}${
-                    weekly.data.via === 'assistant'
-                      ? ' · drafted with her assistant, sent by her'
-                      : ''
-                  }`}
-                </Body>
-                <Body size={13} weight="medium" color={t.brand[600]} style={{ marginTop: 8 }}>
-                  Read it through →
-                </Body>
-              </Card>
-            </Pressable>
-          </Link>
-        ) : null}
-
-        {/* A written programme: the text is the plan, so it comes before the day's session
-            card, which for such a programme is a rest day with nothing on the calendar.
-            When a weekly plan is showing it is the thing to read, and the programme behind
-            it folds to a line. */}
-        {assigned.data?.kind === 'descriptive' && assigned.data.body && weekly.data ? (
-          <Link href="/program" asChild>
-            <Pressable accessibilityRole="button" accessibilityLabel="Read your programme">
-              <Card style={{ borderRadius: 18, paddingVertical: 14 }}>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                  <Body size={13} color={t.textSecondary} style={{ flex: 1 }} numberOfLines={1}>
-                    Your programme · {assigned.data.name}
-                  </Body>
-                  <Body size={13} weight="medium" color={t.brand[600]}>
-                    Read →
-                  </Body>
-                </View>
-              </Card>
-            </Pressable>
-          </Link>
-        ) : assigned.data?.kind === 'descriptive' && assigned.data.body ? (
-          <Link href="/program" asChild>
-            <Pressable accessibilityRole="button" accessibilityLabel="Read your programme">
-              <Card style={{ borderRadius: 22, paddingVertical: 20 }}>
-                <PlanTag label="YOUR PROGRAMME" tone={t.brand[600]} />
-                <Display size={22} style={{ marginTop: 10 }}>
-                  {assigned.data.name}
-                </Display>
-                <Body
-                  size={14}
-                  color={t.textSecondary}
-                  style={{ marginTop: 6, lineHeight: 20 }}
-                  numberOfLines={4}
-                >
-                  {assigned.data.body}
-                </Body>
-                <Body size={13} weight="medium" color={t.brand[600]} style={{ marginTop: 12 }}>
-                  Read it through →
-                </Body>
-              </Card>
-            </Pressable>
-          </Link>
-        ) : null}
-
+        {/* 2. Today's session, with Start. On a written plan with nothing on the calendar
+            there is no card here: the week is in the This week card below. */}
         {week.loading ? (
           <Card>
             <ActivityIndicator color={t.brand[600]} />
@@ -554,7 +389,7 @@ export default function TodayScreen() {
                     }}
                   />
                   <Body size={13} color={t.textSecondary} style={{ flex: 1 }}>
-                    Logged and sent to your physio. Nothing else needed today.
+                    Logged and sent to {coach.ref}. Nothing else needed today.
                   </Body>
                 </ChipRow>
               ) : (
@@ -564,18 +399,13 @@ export default function TodayScreen() {
               )}
             </View>
           </Card>
-        ) : (
-          <Card
-            title={writtenPlan ? 'Nothing on the calendar' : 'Rest day'}
-            style={{ borderRadius: 22 }}
-          >
+        ) : writtenPlan ? null : (
+          <Card title="Rest day" style={{ borderRadius: 22 }}>
             <View style={{ alignItems: 'center', marginBottom: t.space.md }}>
               <Illustration name="rest" width={168} />
             </View>
             <Body size={14} color={t.textSecondary}>
-              {writtenPlan
-                ? 'Your week is in the plan above rather than on the calendar by the day. Log a walk or a run when you do one.'
-                : 'Nothing scheduled today. Rest is part of the programme, not a gap in it.'}
+              Nothing scheduled today. Rest is part of the programme, not a gap in it.
             </Body>
             {upcoming.data.length > 0 && (
               <View style={{ marginTop: t.space.lg, gap: 6 }}>
@@ -606,6 +436,128 @@ export default function TodayScreen() {
           </Card>
         )}
 
+        {/* 3. Her coach's message, while it is unread. */}
+        <CoachMessageCard />
+
+        {/*
+          4. This week, in one card: the calendar's tally and the way into it, the plan the
+          coach wrote for the week (on the portal or from the coach's Claude, read live), and
+          a written programme. Three cards before; one question ("what is my week?") now.
+        */}
+        <Card style={{ borderRadius: 22, paddingVertical: 18 }}>
+          <Link href={{ pathname: '/calendar', params: { view: 'week', date: todayIso } }} asChild>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`This week: ${calendarLine(assigned.data, calendarWeek.data, todayIso)}. Open your calendar`}
+            >
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+                <View
+                  style={{
+                    width: 38,
+                    height: 38,
+                    borderRadius: 12,
+                    backgroundColor: t.brand[50],
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  <Text
+                    style={{ fontFamily: t.font.displaySemi, fontSize: 15, color: t.brand[600] }}
+                  >
+                    {Number(todayIso.slice(8, 10))}
+                  </Text>
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Body size={15} weight="semibold">
+                    This week
+                  </Body>
+                  <Body size={12.5} color={t.textSecondary} style={{ marginTop: 2 }}>
+                    {calendarLine(assigned.data, calendarWeek.data, todayIso)}
+                  </Body>
+                </View>
+                <ChevronRight size={16} color={t.brand[600]} strokeWidth={2.5} />
+              </View>
+            </Pressable>
+          </Link>
+
+          {weekly.data && (
+            <Link href="/weekly" asChild>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Read this week's plan"
+                style={section}
+              >
+                <PlanTag
+                  label={weeklyLabel(weekly.data.weekStart, todayIso, coach.ref)}
+                  tone={t.brand[600]}
+                />
+                <Body size={15} style={{ marginTop: 10, lineHeight: 21 }} numberOfLines={5}>
+                  {weekly.data.body}
+                </Body>
+                <Body size={12} color={t.textMuted} style={{ marginTop: 8 }}>
+                  {`Updated ${friendlyDate(localDay(weekly.data.updatedAt), todayIso)}${
+                    weekly.data.via === 'assistant' ? ' · drafted with an assistant' : ''
+                  }`}
+                </Body>
+                <Body size={13} weight="medium" color={t.brand[600]} style={{ marginTop: 8 }}>
+                  Read it through →
+                </Body>
+              </Pressable>
+            </Link>
+          )}
+
+          {/* A written programme: the text is the plan. Under a weekly plan it folds to a
+              line, since the week's plan is the thing to read. */}
+          {descriptive && (
+            <Link href="/program" asChild>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Read your programme"
+                style={section}
+              >
+                {weekly.data ? (
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                    <Body size={13} color={t.textSecondary} style={{ flex: 1 }} numberOfLines={1}>
+                      Your programme · {descriptive.name}
+                    </Body>
+                    <Body size={13} weight="medium" color={t.brand[600]}>
+                      Read →
+                    </Body>
+                  </View>
+                ) : (
+                  <>
+                    <PlanTag label="YOUR PROGRAMME" tone={t.brand[600]} />
+                    <Display size={20} style={{ marginTop: 10 }}>
+                      {descriptive.name}
+                    </Display>
+                    <Body
+                      size={14}
+                      color={t.textSecondary}
+                      style={{ marginTop: 6, lineHeight: 20 }}
+                      numberOfLines={4}
+                    >
+                      {descriptive.body}
+                    </Body>
+                    <Body size={13} weight="medium" color={t.brand[600]} style={{ marginTop: 12 }}>
+                      Read it through →
+                    </Body>
+                  </>
+                )}
+              </Pressable>
+            </Link>
+          )}
+        </Card>
+
+        {/* The week's questions, while they wait. The daily check-in is the verdict above. */}
+        {!wellness.loading && wellness.data === null && Boolean(client) && (
+          <CheckInCard
+            completed={weekSoFar.completed}
+            due={weekSoFar.due}
+            goal={client?.goal ?? null}
+            hasWrittenPlan={writtenPlan}
+          />
+        )}
+
         {activities.data[0] && (
           <ActivityCard
             activity={activities.data[0]}
@@ -623,7 +575,7 @@ export default function TodayScreen() {
 
         {client?.weeksPostpartum != null && (
           <Link href="/readiness" asChild>
-            <Pressable>
+            <Pressable accessibilityRole="button">
               <Card
                 fill={t.dark ? 'rgba(92,135,247,0.12)' : t.tint.peach}
                 style={{ borderRadius: 22 }}
@@ -640,12 +592,12 @@ export default function TodayScreen() {
                       }}
                     >
                       {client.weeksPostpartum >= 12
-                        ? 'Ready to check your return to running?'
-                        : 'Return-to-running check from week 12'}
+                        ? 'Return to running: ready to check?'
+                        : 'Return to running, from week 12'}
                     </Text>
                     <Body size={12} color={t.textSecondary} style={{ marginTop: 2 }}>
                       {client.weeksPostpartum >= 12
-                        ? 'Seven load tests and four strength tests, with your physio'
+                        ? `Seven load tests and four strength tests, with ${coach.ref}`
                         : `You're at week ${client.weeksPostpartum} — we'll build the base first`}
                     </Body>
                   </View>
@@ -659,64 +611,11 @@ export default function TodayScreen() {
   );
 }
 
-/** Band → the word under the recovery figure. */
-const BAND_WORD: Record<RecoveryBand, string> = {
-  low: 'LOW',
-  moderate: 'MODERATE',
-  good: 'GOOD',
-  strong: 'STRONG',
-};
-
 /**
- * Band → the dial's colour, in blue.
- *
- * Traffic-light colour is gone on purpose. Amber and green made a number that is often
- * simply "an ordinary Tuesday" look like a verdict, and the one thing a postpartum client
- * does not need on opening an app is her body graded in the colours of a warning sign. The
- * band word underneath already says LOW or GOOD; the ring only has to be legible.
- *
- * So the scale is saturation within one hue: pale for low, full brand blue for strong. It
- * reads as more or less of the same thing, which is what recovery is.
- */
-const BAND_TONE = (t: ReturnType<typeof useTheme>): Record<RecoveryBand, string> => ({
-  low: t.brand[300],
-  moderate: t.brand[400],
-  good: t.brand[500],
-  strong: t.brand[600],
-});
-
-/** The lighter end of each band's gradient, so the arc has depth rather than one flat ink. */
-const BAND_TONE_SOFT = (t: ReturnType<typeof useTheme>): Record<RecoveryBand, string> => ({
-  low: t.brand[200],
-  moderate: t.brand[300],
-  good: t.brand[400],
-  strong: t.brand[500],
-});
-
-function capitalise(s: string): string {
-  return s.charAt(0).toUpperCase() + s.slice(1);
-}
-
-/**
- * "Read from 6 signals · plus your read" — what stood behind the measured score.
- *
- * Counts measurements, not the daily read, and names the one signal when there is only
- * one, because "read from 1 signal" hides the fact that matters: which one.
- */
-function signalLine(sources: string[]): string {
-  const measured = sources.filter((s) => s !== 'how you feel');
-  const base =
-    measured.length === 1
-      ? `Read from ${measured[0]} alone`
-      : `Read from ${measured.length} signals`;
-  return sources.length > measured.length ? `${base} · plus your read` : base;
-}
-
-/**
- * The one sentence on the band.
+ * The one sentence on the day, before recovery has been read.
  *
  * Warm but flat, per the handoff — no exclamation marks and no hype. It states the
- * situation and stops; the plan card does the explaining.
+ * situation and stops; the session card does the explaining.
  */
 function greeting(
   name: string,
@@ -737,15 +636,15 @@ function greeting(
   return `Good to see you, ${name}. Today is ready when you are.`;
 }
 
-/** "THIS WEEK FROM YOUR PHYSIO", or which week it is for when it is not this one. */
-function weeklyLabel(weekStart: string, todayIso: string): string {
+/** "FROM FRANCESCA", or which week the plan is for when it is not this one. */
+function weeklyLabel(weekStart: string, todayIso: string, coachRef: string): string {
   const [y, m, d] = todayIso.split('-').map(Number);
   const dt = new Date(y!, (m ?? 1) - 1, d ?? 1);
   const monday = addDays(todayIso, -((dt.getDay() + 6) % 7));
-  if (weekStart === monday) return 'THIS WEEK FROM YOUR PHYSIO';
-  if (weekStart > monday)
-    return `FROM ${friendlyDate(weekStart, todayIso).toUpperCase()} · FROM YOUR PHYSIO`;
-  return `WEEK OF ${friendlyDate(weekStart, todayIso).toUpperCase()} · FROM YOUR PHYSIO`;
+  const from = `FROM ${coachRef.toUpperCase()}`;
+  if (weekStart === monday) return from;
+  const date = friendlyDate(weekStart, todayIso).toUpperCase();
+  return weekStart > monday ? `STARTS ${date} · ${from}` : `WEEK OF ${date} · ${from}`;
 }
 
 function friendlyDate(iso: string, todayIso: string): string {
@@ -754,28 +653,6 @@ function friendlyDate(iso: string, todayIso: string): string {
   const [y, m, d] = iso.split('-').map(Number);
   const dt = new Date(y!, (m ?? 1) - 1, d ?? 1);
   return dt.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
-}
-
-/**
- * The mood ring's icon, calibrated to the five reads: from a frown at Depleted to a laugh
- * at Strong. One family of faces, so the scale reads as one thing at different levels.
- */
-function MoodIcon({ level, color }: { level: number | null; color: string }) {
-  const props = { size: 22, color, strokeWidth: 2.2 };
-  switch (level) {
-    case 0:
-      return <Frown {...props} />;
-    case 1:
-      return <Meh {...props} />;
-    case 2:
-      return <Smile {...props} />;
-    case 3:
-      return <SmilePlus {...props} />;
-    case 4:
-      return <Laugh {...props} />;
-    default:
-      return <Smile {...props} />;
-  }
 }
 
 /** "Week 2 of 5 · 3 done, 1 missed, 2 to come", or what can be said with less. */
@@ -797,9 +674,7 @@ function calendarLine(
     if (weekNo >= 1 && weekNo <= program.durationWeeks)
       return `Week ${weekNo} of ${program.durationWeeks} · ${tally}`;
   }
-  return c.done + c.missed + c.planned > 0
-    ? `This week · ${tally}`
-    : 'Nothing on the calendar this week';
+  return c.done + c.missed + c.planned > 0 ? tally : 'Nothing on the calendar';
 }
 
 function mondayOfIso(iso: string): string {

@@ -11,7 +11,7 @@ import { useSession } from '@/lib/session';
 
 /** Bump when the wording changes — consent is recorded against a version, so an old
  *  grant never silently covers new processing. */
-const POLICY_VERSION = '2026-08-01';
+const POLICY_VERSION = '2026-12-05';
 
 /** The three given at sign-up. Cycle context has its own screen and its own consent. */
 type SignUpConsent = Exclude<ConsentType, 'cycle_context'>;
@@ -20,7 +20,7 @@ const ITEMS: { type: SignUpConsent; title: string; body: string; required: boole
   {
     type: 'health_data_processing',
     title: 'Processing my health data',
-    body: 'I agree that Vela may store the pain scores, training logs, body measurements and Apple Health readings I record, and share them with my physiotherapist so they can adjust my treatment.',
+    body: 'I agree that Vela may store the pain scores, training logs, body measurements and Apple Health readings I record, and share them with my coach so they can adjust my training.',
     required: true,
   },
   {
@@ -32,7 +32,7 @@ const ITEMS: { type: SignUpConsent; title: string; body: string; required: boole
   {
     type: 'tos',
     title: 'Terms of use',
-    body: 'I understand Vela supports my treatment and is not a medical device, and does not provide diagnosis.',
+    body: 'I understand Vela supports my training and is not a medical device, and does not provide diagnosis.',
     required: true,
   },
 ];
@@ -85,8 +85,8 @@ export default function ConsentScreen() {
         <View>
           <Display size={30}>Before we begin</Display>
           <Body size={14} color={t.textSecondary} style={{ marginTop: 4 }}>
-            Your health data is sensitive, so we ask permission for each thing separately.
-            You can withdraw any of these later from your profile.
+            Your health data is sensitive, so we ask permission for each thing separately. You can
+            withdraw any of these later from your profile.
           </Body>
         </View>
 
@@ -121,7 +121,11 @@ export default function ConsentScreen() {
                     <Body size={15} weight="semibold">
                       {item.title}
                     </Body>
-                    <Body size={13} color={t.textSecondary} style={{ marginTop: 4, lineHeight: 19 }}>
+                    <Body
+                      size={13}
+                      color={t.textSecondary}
+                      style={{ marginTop: 4, lineHeight: 19 }}
+                    >
                       {item.body}
                     </Body>
                   </View>
@@ -144,8 +148,8 @@ export default function ConsentScreen() {
         />
 
         <Body size={11} color={t.textMuted} style={{ textAlign: 'center', lineHeight: 16 }}>
-          Recorded against policy version {POLICY_VERSION}. You can export or delete
-          everything we hold about you at any time from your profile.
+          Recorded against policy version {POLICY_VERSION}. You can export or delete everything we
+          hold about you at any time from your profile.
         </Body>
       </ScrollView>
     </Screen>

@@ -4,6 +4,7 @@ import { ChevronRight } from 'lucide-react-native';
 import { Body, Card } from '@/components/kit';
 import { VelaMark } from '@/components/brand';
 import { useTheme } from '@/theme';
+import { useCoachName } from '@/lib/session';
 import { useCoachInbox } from '@/lib/unread';
 
 function when(iso: string): string {
@@ -21,6 +22,7 @@ function when(iso: string): string {
  */
 export function CoachMessageCard() {
   const t = useTheme();
+  const coach = useCoachName();
   const router = useRouter();
   const { unread, latest } = useCoachInbox();
   if (!latest) return null;
@@ -29,7 +31,7 @@ export function CoachMessageCard() {
     <Pressable
       onPress={() => router.push('/messages')}
       accessibilityRole="button"
-      accessibilityLabel={`${unread === 1 ? 'A new message' : `${unread} new messages`} from your physio. Open messages`}
+      accessibilityLabel={`${unread === 1 ? 'A new message' : `${unread} new messages`} from ${coach.ref}. Open messages`}
     >
       <Card style={{ borderRadius: 22, borderWidth: 1.5, borderColor: t.brand[600] }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
@@ -52,8 +54,8 @@ export function CoachMessageCard() {
             style={{ flex: 1, letterSpacing: 0.5 }}
           >
             {unread === 1
-              ? 'NEW MESSAGE FROM YOUR PHYSIO'
-              : `${unread} NEW MESSAGES FROM YOUR PHYSIO`}
+              ? `NEW MESSAGE FROM ${coach.ref.toUpperCase()}`
+              : `${unread} NEW MESSAGES FROM ${coach.ref.toUpperCase()}`}
           </Body>
           <Body size={11} color={t.textMuted}>
             {when(latest.createdAt)}

@@ -11,7 +11,7 @@ import { useTheme } from '@/theme';
 import { useCoach } from '@/lib/data';
 import { ConnectionsCard } from '@/components/connections';
 import { supabase } from '@/lib/supabase';
-import { useSession } from '@/lib/session';
+import { useCoachName, useSession } from '@/lib/session';
 import { clearWatchForSignOut, stopWatch } from '@/lib/appleWatch';
 
 /**
@@ -26,6 +26,7 @@ export default function ProfileScreen() {
   const insets = useSafeAreaInsets();
   const { session, client, refresh } = useSession();
   const coach = useCoach();
+  const coachName = useCoachName();
 
   const [exporting, setExporting] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -142,14 +143,14 @@ export default function ProfileScreen() {
         </View>
 
         {/*
-          Who her physiotherapist is, and the way to reach her.
-          Named rather than left as "your physiotherapist": the app asks her to send things
+          Who her coach is, and the way to reach them.
+          Named rather than left as "your coach": the app asks her to send things
           to a person, and a person has a name. The database only started allowing this
           read in 20260823010000 — before that the screen could not have said it.
         */}
         <Card style={{ borderRadius: 22 }}>
           <Body size={11} weight="medium" color={t.textSecondary} style={{ letterSpacing: 0.5 }}>
-            YOUR PHYSIO
+            YOUR COACH
           </Body>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 13, marginTop: 14 }}>
             <View
@@ -166,7 +167,7 @@ export default function ProfileScreen() {
             </View>
             <View style={{ flex: 1 }}>
               <Body size={15} weight="medium">
-                {coach.loading ? '…' : (coach.data?.name ?? 'Your physiotherapist')}
+                {coach.loading ? '…' : (coach.data?.name ?? 'Your coach')}
               </Body>
               <Body size={12.5} color={t.textSecondary}>
                 {coach.data?.practiceName ?? 'Practice details not shared yet'}
@@ -206,7 +207,8 @@ export default function ProfileScreen() {
                 Share cycle or menopause context
               </Body>
               <Body size={12} color={t.textMuted} style={{ marginTop: 2 }}>
-                Optional, with its own consent. Context for your physio; it never changes a session.
+                Optional, with its own consent. Context for {coachName.ref}; it never changes a
+                session.
               </Body>
             </View>
           </Pressable>
@@ -257,8 +259,8 @@ export default function ProfileScreen() {
               </Body>
               <Body size={13} color={t.textSecondary} style={{ lineHeight: 19 }}>
                 Your account, training history, pain scores, nutrition logs and health readings will
-                be deleted. Your physiotherapist will no longer be able to see any of it, and it
-                cannot be recovered.
+                be deleted. {coachName.Ref} will no longer be able to see any of it, and it cannot
+                be recovered.
               </Body>
               <Body size={12} color={t.textMuted}>
                 Type DELETE to confirm
@@ -330,8 +332,8 @@ export default function ProfileScreen() {
         </Card>
 
         <Body size={11} color={t.textMuted} style={{ textAlign: 'center', lineHeight: 16 }}>
-          Vela supports your treatment — it is not a medical device and does not provide diagnosis.
-          Always follow the guidance of your physiotherapist.
+          Vela supports your training — it is not a medical device and does not provide diagnosis.
+          Always follow the guidance of your coach and your doctor.
         </Body>
       </ScrollView>
     </Screen>

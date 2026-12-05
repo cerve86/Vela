@@ -6,10 +6,12 @@ import { Body, Screen } from '@/components/kit';
 import { Prose } from '@/components/prose';
 import { useTheme } from '@/theme';
 import { useWeeklyPlan } from '@/lib/data';
+import { useCoachName } from '@/lib/session';
 
-/** This week's plan from the physiotherapist, read through. */
+/** This week's plan from her coach, read through. */
 export default function WeeklyPlanScreen() {
   const t = useTheme();
+  const coach = useCoachName();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const plan = useWeeklyPlan();
@@ -71,8 +73,8 @@ export default function WeeklyPlanScreen() {
             <Prose body={plan.data.body} />
             <Body size={12.5} color={t.textMuted} style={{ textAlign: 'center', marginTop: 8 }}>
               {plan.data.via === 'assistant'
-                ? 'From your physio — drafted with her assistant and sent by her. If anything is unclear, or feels heavy or dragging, tell her in Messages.'
-                : 'From your physio. If anything is unclear, or feels heavy or dragging, tell her in Messages.'}
+                ? `Drafted with an assistant and sent by ${coach.ref}. If anything is unclear, or feels heavy or dragging, say so in Messages.`
+                : `From ${coach.ref}. If anything is unclear, or feels heavy or dragging, say so in Messages.`}
             </Body>
           </>
         ) : (

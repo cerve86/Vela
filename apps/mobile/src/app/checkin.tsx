@@ -17,7 +17,7 @@ import {
 import { Body, Button, Card, Screen } from '@/components/kit';
 import { ChoiceChips } from '@/components/scales';
 import { useTheme } from '@/theme';
-import { useSession } from '@/lib/session';
+import { useCoachName, useSession } from '@/lib/session';
 import { supabase } from '@/lib/supabase';
 import { addDays, today, useSessionsBetween } from '@/lib/data';
 import { useDailyRead } from '@/lib/daily';
@@ -35,6 +35,7 @@ import { celebrate } from '@/lib/mascot';
  */
 export default function CheckinScreen() {
   const t = useTheme();
+  const coach = useCoachName();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { client } = useSession();
@@ -262,7 +263,7 @@ export default function CheckinScreen() {
         />
 
         <Body size={11} color={t.textMuted} style={{ textAlign: 'center', lineHeight: 16 }}>
-          Your physio sees your check-in.
+          {coach.Ref} sees your check-in.
         </Body>
       </ScrollView>
     </Screen>

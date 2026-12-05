@@ -10,6 +10,7 @@ import {
 import { Body, Button, Card } from '@/components/kit';
 import { ChoiceChips } from '@/components/scales';
 import { useTheme } from '@/theme';
+import { useCoachName } from '@/lib/session';
 import { supabase } from '@/lib/supabase';
 import { addDays, today } from '@/lib/data';
 import { notifyCoach } from '@/lib/integrations';
@@ -30,6 +31,7 @@ const dayLabel = (iso: string) =>
  */
 export function MoveRequestCard({ session }: { session: ScheduledSession }) {
   const t = useTheme();
+  const coach = useCoachName();
   const [pending, setPending] = useState<MoveRequest | null>(null);
   const [open, setOpen] = useState(false);
   const [to, setTo] = useState<string | null>(null);
@@ -88,7 +90,7 @@ export function MoveRequestCard({ session }: { session: ScheduledSession }) {
           You asked to move this to {dayLabel(pending.toDate)}
         </Body>
         <Body size={13} color={t.textSecondary} style={{ marginTop: 4, lineHeight: 19 }}>
-          Your physio will confirm. Until then it stays on {dayLabel(session.scheduledDate)}.
+          {coach.Ref} will confirm. Until then it stays on {dayLabel(session.scheduledDate)}.
         </Body>
         <View style={{ marginTop: 12 }}>
           <Button
@@ -137,9 +139,9 @@ export function MoveRequestCard({ session }: { session: ScheduledSession }) {
         value={note}
         onChangeText={setNote}
         maxLength={200}
-        placeholder="Anything your physio should know (optional)"
+        placeholder={`Anything ${coach.ref} should know (optional)`}
         placeholderTextColor={t.textMuted}
-        accessibilityLabel="Note for your physio"
+        accessibilityLabel={`Note for ${coach.ref}`}
         style={{
           marginTop: 12,
           backgroundColor: t.inputFill,
@@ -152,7 +154,7 @@ export function MoveRequestCard({ session }: { session: ScheduledSession }) {
       />
       <View style={{ marginTop: 12, gap: 8 }}>
         <Button
-          label={busy ? 'Sending…' : 'Ask my physio'}
+          label={busy ? 'Sending…' : `Ask ${coach.ref}`}
           disabled={!to || busy}
           onPress={() => void ask()}
         />

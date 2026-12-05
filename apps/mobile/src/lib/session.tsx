@@ -24,6 +24,11 @@ export interface ClientRecord {
   restrictivePattern: boolean;
   /** The food diary, scanner and calorie ring; off, she sees Fuel for today. */
   calorieTracking: boolean;
+  /**
+   * Her coach's first name, as the coach set it in the portal: "Send to Francesca". Null
+   * when it can't be read, and the app says "your coach" then (useCoachName).
+   */
+  coachFirstName: string | null;
 }
 
 interface SessionState {
@@ -59,6 +64,7 @@ const Ctx = createContext<SessionState>({
 
 type ClientRow = {
   id: string;
+  coach_id: string;
   email: string;
   first_name_hint: string | null;
   last_name_hint: string | null;
@@ -81,7 +87,7 @@ async function fetchClientRow(): Promise<ClientRow | null> {
   const { data } = await supabase
     .from('clients')
     .select(
-      'id, email, first_name_hint, last_name_hint, condition, goal, status, weeks_postpartum, delivery_type, breastfeeding, onboarded_at, pf_gate, restrictive_pattern, calorie_tracking',
+      'id, coach_id, email, first_name_hint, last_name_hint, condition, goal, status, weeks_postpartum, delivery_type, breastfeeding, onboarded_at, pf_gate, restrictive_pattern, calorie_tracking',
     )
     .maybeSingle();
   return data ?? null;
@@ -136,6 +142,19 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       setAcceptError(null);
     }
 
+    // Her coach's name, read by the coach's id under profiles_client_reads_own_coach.
+    // Alongside the consent check, so the gate waits on one round trip, not two.
+    const [coach, consents] = row
+      ? await Promise.all([
+          supabase.from('profiles').select('first_name').eq('id', row.coach_id).maybeSingle(),
+          supabase
+            .from('consents')
+            .select('type, revoked_at')
+            .eq('type', 'health_data_processing')
+            .is('revoked_at', null),
+        ])
+      : [null, null];
+
     const record: ClientRecord | null = row
       ? {
           id: row.id,
@@ -152,21 +171,12 @@ export function SessionProvider({ children }: { children: ReactNode }) {
           pfGate: row.pf_gate ?? false,
           restrictivePattern: row.restrictive_pattern ?? false,
           calorieTracking: row.calorie_tracking ?? false,
+          coachFirstName: coach?.data?.first_name?.trim() || null,
         }
       : null;
 
     setClient(record);
-
-    if (row) {
-      const { data: consents } = await supabase
-        .from('consents')
-        .select('type, revoked_at')
-        .eq('type', 'health_data_processing')
-        .is('revoked_at', null);
-      setHasConsent((consents?.length ?? 0) > 0);
-    } else {
-      setHasConsent(false);
-    }
+    setHasConsent((consents?.data?.length ?? 0) > 0);
 
     setLoading(false);
     return record;
@@ -201,4 +211,37 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
 export function useSession() {
   return useContext(Ctx);
+}
+
+/**
+ * How the app names her coach: by first name when the coach has set one, otherwise "your
+ * coach". Never "your physio": the person behind the plan may be a physiotherapist, a
+ * running coach or a dietitian, and the app doesn't know which.
+ */
+export function useCoachName(): CoachName {
+  const { client } = useSession();
+  return coachName(client?.coachFirstName ?? null);
+}
+
+export interface CoachName {
+  /** The first name, or null when the app doesn't have one. */
+  name: string | null;
+  /** Mid-sentence: "Send to Francesca", "Send to your coach". */
+  ref: string;
+  /** At the start of a sentence: "Francesca sees…", "Your coach sees…". */
+  Ref: string;
+  /** "Francesca’s", "your coach’s". */
+  poss: string;
+  /** "Francesca’s", "Your coach’s". */
+  Poss: string;
+}
+
+export function coachName(first: string | null): CoachName {
+  return {
+    name: first,
+    ref: first ?? 'your coach',
+    Ref: first ?? 'Your coach',
+    poss: first ? `${first}’s` : 'your coach’s',
+    Poss: first ? `${first}’s` : 'Your coach’s',
+  };
 }

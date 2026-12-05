@@ -237,12 +237,12 @@ export function useHistory(weeks = 16) {
 }
 
 /**
- * The physiotherapist this client belongs to.
+ * The coach this client belongs to.
  *
  * Two reads rather than a join, because the name and the practice live in different tables
  * and each is guarded by its own policy — `profiles_client_reads_own_coach` and
  * `coaches_client_reads_own_coach`. Either can legitimately return nothing (a coach who has
- * not set a practice name, say), and the screen degrades to "Your physiotherapist" rather
+ * not set a practice name, say), and the screen degrades to "Your coach" rather
  * than showing half a card.
  */
 export function useCoach() {
@@ -262,7 +262,7 @@ export function useCoach() {
       if (!profile && !practice) return null;
       const name = `${profile?.first_name ?? ''} ${profile?.last_name ?? ''}`.trim();
       return {
-        name: name || 'Your physiotherapist',
+        name: name || 'Your coach',
         practiceName: practice?.practice_name ?? null,
       };
     },

@@ -3,6 +3,7 @@ import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { Alert, Pressable, Text, View } from 'react-native';
 import { Body, Button, Card } from '@/components/kit';
 import { useTheme } from '@/theme';
+import { useCoachName } from '@/lib/session';
 import { celebrate } from '@/lib/mascot';
 import { useMetrics } from '@/lib/data';
 import {
@@ -39,6 +40,7 @@ const STRAVA_ORANGE = '#FC4C02';
  */
 export function ConnectionsCard() {
   const t = useTheme();
+  const coach = useCoachName();
   const strava = useStravaLink();
   const calendar = useCalendarLinks();
   const [busy, setBusy] = useState<'connect' | 'sync' | 'disconnect' | null>(null);
@@ -129,7 +131,7 @@ export function ConnectionsCard() {
           </View>
           <Body size={13} color={t.textSecondary} style={{ marginTop: 4, lineHeight: 18 }}>
             {strava.data
-              ? `Runs and rides land here as sessions, with pace, heart rate, cadence and power for your physio.${
+              ? `Runs and rides land here as sessions, with pace, heart rate, cadence and power for ${coach.ref}.${
                   strava.data.lastError ? `\nLast sync had a problem: ${strava.data.lastError}` : ''
                 }`
               : 'Record a run on Strava and it counts as your session — pace, heart rate, cadence and power included.'}
@@ -225,6 +227,7 @@ export function ConnectionsCard() {
  */
 function AppleHealthRow() {
   const t = useTheme();
+  const coach = useCoachName();
   const router = useRouter();
   // The same window the Health screen reads, so the two never disagree about whether
   // anything has arrived; an old last reading says so in words rather than as "not
@@ -260,8 +263,8 @@ function AppleHealthRow() {
       </View>
       <Body size={13} color={t.textSecondary} style={{ marginTop: 4, lineHeight: 18 }}>
         {connected
-          ? 'Sleep, heart rate, HRV, steps and weight reach your physio from Apple Health, and from any watch or app that writes to it.'
-          : 'Let Vela read sleep, heart rate, HRV, steps and weight from Apple Health, so your physio sees how your body is coping, not just how the sessions went.'}
+          ? `Sleep, heart rate, HRV, steps and weight reach ${coach.ref} from Apple Health, and from any watch or app that writes to it.`
+          : `Let Vela read sleep, heart rate, HRV, steps and weight from Apple Health, so ${coach.ref} sees how your body is coping, not just how the sessions went.`}
       </Body>
       <View style={{ marginTop: 12 }}>
         <Button
@@ -281,6 +284,7 @@ function AppleHealthRow() {
  */
 function AppleWatchRow({ divider }: { divider: ReactNode }) {
   const t = useTheme();
+  const coach = useCoachName();
   const [availability, setAvailability] = useState<WatchAvailability | null>(null);
   const [on, setOn] = useState(false);
   const [last, setLast] = useState<WatchLastSync | null>(null);
@@ -382,7 +386,7 @@ function AppleWatchRow({ divider }: { divider: ReactNode }) {
       notes.push('Heart-rate zones are your watch’s own.');
     if (last.unguided > 0 && last.onWatch > 0)
       notes.push(
-        `${countWords(last.unguided)} without steps from your physio: timed only, no pace or heart rate.`,
+        `${countWords(last.unguided)} without steps from ${coach.ref}: timed only, no pace or heart rate.`,
       );
     notes.push(`Updated ${sinceMinutes(last.at)}. New changes reach the watch when you open Vela.`);
   }

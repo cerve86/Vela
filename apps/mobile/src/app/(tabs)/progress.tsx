@@ -20,7 +20,7 @@ import { MilestoneBlob } from '@/components/blobs';
 import { VelaIcon } from '@/components/brand';
 import { Illustration } from '@/components/Illustration';
 import { useTheme } from '@/theme';
-import { useSession } from '@/lib/session';
+import { useCoachName, useSession } from '@/lib/session';
 import {
   addDays,
   localDay,
@@ -59,6 +59,7 @@ const WEEKS_SHOWN = 16;
 
 export default function ProgressScreen() {
   const t = useTheme();
+  const coach = useCoachName();
   const insets = useSafeAreaInsets();
   const { client } = useSession();
 
@@ -441,10 +442,10 @@ export default function ProgressScreen() {
                     <VelaIcon name="readiness" size={26} color={t.brand[600]} strokeWidth={2} />
                     <View style={{ flex: 1 }}>
                       <Body size={15} weight="semibold">
-                        Return-to-running check
+                        Return to running
                       </Body>
                       <Body size={12.5} color={t.textSecondary} style={{ marginTop: 2 }}>
-                        Seven load tests and four strength tests, with your physio
+                        Seven load tests and four strength tests, with {coach.ref}
                       </Body>
                     </View>
                     <ChevronRight size={18} color={t.textMuted} strokeWidth={2.4} />

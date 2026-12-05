@@ -7,7 +7,7 @@ import { wellnessFromCheckins } from '@vela/shared';
 import { Body, Button, Card, Display, Screen } from '@/components/kit';
 import { ChoiceChips } from '@/components/scales';
 import { useTheme } from '@/theme';
-import { useSession } from '@/lib/session';
+import { useCoachName, useSession } from '@/lib/session';
 import { supabase } from '@/lib/supabase';
 import { startOfWeek, today } from '@/lib/data';
 import { useWeekCheckins } from '@/lib/checkin';
@@ -51,6 +51,7 @@ const QUESTIONS: { key: Key; title: string; words: [string, string, string, stri
 
 export default function WellnessScreen() {
   const t = useTheme();
+  const coach = useCoachName();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { client } = useSession();
@@ -113,7 +114,7 @@ export default function WellnessScreen() {
         <Body size={14} color={t.textSecondary} style={{ lineHeight: 20 }}>
           {fromWeek.length
             ? `${fromWeek.length === 3 ? 'Three' : fromWeek.length === 2 ? 'Two' : 'One'} of these come from your check-ins this week: change anything that’s off. Think about the week as a whole.`
-            : 'Four quick questions for your physio. Think about the week as a whole.'}
+            : `Four quick questions for ${coach.ref}. Think about the week as a whole.`}
         </Body>
 
         {ordered.map((q) => (
@@ -145,7 +146,7 @@ export default function WellnessScreen() {
           </Body>
         )}
         <Button
-          label={saving ? 'Saving…' : 'Send to your physio'}
+          label={saving ? 'Saving…' : `Send to ${coach.ref}`}
           disabled={!complete || saving}
           onPress={() => void save()}
         />

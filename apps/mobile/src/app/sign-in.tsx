@@ -51,8 +51,8 @@ export default function SignInScreen() {
       setBusy(null);
       setError(
         next.acceptError
-          ? `Those details worked, but joining your physiotherapist's practice failed: ${next.acceptError}`
-          : 'Those details worked, but there is no invitation waiting for this address. Ask your physiotherapist to invite you.',
+          ? `Those details worked, but joining your coach failed: ${next.acceptError}`
+          : 'Those details worked, but there is no invitation waiting for this address. Ask your coach to invite you.',
       );
     }
   }
@@ -99,7 +99,7 @@ export default function SignInScreen() {
           Welcome back
         </Display>
         <Body size={14.5} color={t.textSecondary} style={{ marginTop: -6 }}>
-          Sign in with the email your physiotherapist invited and the password you chose.
+          Sign in with the email your coach invited and the password you chose.
         </Body>
 
         <Card style={{ borderRadius: 22 }}>
@@ -166,9 +166,9 @@ export default function SignInScreen() {
           color={t.textMuted}
           style={{ textAlign: 'center', marginTop: 8, lineHeight: 17 }}
         >
-          New to Vela? Your physiotherapist sends the invitation; the link in it is where you choose
-          your password. Vela supports your treatment — it is not a medical device and does not
-          provide diagnosis.
+          New to Vela? Your coach sends the invitation; the link in it is where you choose your
+          password. Vela supports your training — it is not a medical device and does not provide
+          diagnosis.
         </Body>
       </ScrollView>
     </Screen>

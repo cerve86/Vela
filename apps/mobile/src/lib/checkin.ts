@@ -2,6 +2,7 @@ import { useCallback, useState } from 'react';
 import { useFocusEffect } from 'expo-router';
 import { listCheckins, type Checkin, type ScheduledSession } from '@vela/api';
 import {
+  CHECKIN_PILL,
   checkinKeys,
   checkinRead,
   checkinReadiness,
@@ -106,13 +107,32 @@ export function checkinContext(sessions: ScheduledSession[], day: string): Check
   };
 }
 
+/** The questions a saved check-in answered: four on a training day, two on a rest day. */
+function answeredKeys(c: Checkin): CheckinKey[] {
+  return (['sleep', 'legs', 'energy', 'last_session'] as const).filter(
+    (k) => c.answers[k] !== undefined,
+  );
+}
+
 /** The suggestion a saved check-in stands for: as saved, or from its answers on a rest day. */
 export function checkinBand(c: Checkin): CheckinBand {
   if (c.verdict && c.verdict !== 'rest') return c.verdict;
-  const keys = (['sleep', 'legs', 'energy', 'last_session'] as const).filter(
-    (k) => c.answers[k] !== undefined,
-  );
+  const keys = answeredKeys(c);
   return keys.length ? checkinRead(c.answers, keys).band : 'go';
+}
+
+/**
+ * Today's check-in in words, for the top of Today: the suggestion she saw ("Ease in") and,
+ * when it isn't Good to go, why ("sleep was short"). The reasons are read again from her
+ * answers; one that came from her HRV week isn't saved, so it doesn't show here.
+ */
+export function checkinVerdict(c: Checkin): string {
+  if (c.verdict === 'rest') return 'Checked in · rest day';
+  const band = checkinBand(c);
+  if (band === 'go') return CHECKIN_PILL.go;
+  const keys = answeredKeys(c);
+  const why = keys.length ? checkinRead(c.answers, keys).reasons.slice(0, 2) : [];
+  return why.length ? `${CHECKIN_PILL[band]} · ${why.join(', ')}` : CHECKIN_PILL[band];
 }
 
 /**
@@ -121,9 +141,7 @@ export function checkinBand(c: Checkin): CheckinBand {
  */
 export function freshnessFromToday(c: Checkin | null): { value: number; band: CheckinBand } | null {
   if (!c) return null;
-  const keys = (['sleep', 'legs', 'energy', 'last_session'] as const).filter(
-    (k) => c.answers[k] !== undefined,
-  );
+  const keys = answeredKeys(c);
   if (!keys.length) return null;
   const band = checkinBand(c);
   return { value: freshnessFromCheckin(band, checkinReadiness(c.answers, keys, band)), band };
