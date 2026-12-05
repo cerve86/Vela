@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { PRIVACY_CHANGES, PRIVACY_POLICY_VERSION, policyDate } from '@vela/shared';
 
 export const metadata: Metadata = {
   title: 'Privacy policy — Vela',
@@ -17,7 +18,8 @@ export const metadata: Metadata = {
  * actually does — it is not legal advice, and it should be reviewed before launch.
  */
 
-const UPDATED = '5 December 2026';
+/** The policy's version (packages/shared privacy.ts): the app asks for consent against it. */
+const UPDATED = policyDate(PRIVACY_POLICY_VERSION);
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
@@ -231,6 +233,18 @@ export default function PrivacyPage() {
           If what we record or why it changes, this page is updated and the app asks you to review
           your consent again rather than assuming the old one still covers it.
         </p>
+        {PRIVACY_CHANGES.map((c) => (
+          <div key={c.version}>
+            <p className="font-medium" style={{ color: 'var(--ink-primary)' }}>
+              What changed on {policyDate(c.version)}
+            </p>
+            <ul className="mt-1 list-disc space-y-1 pl-5">
+              {c.changes.map((change) => (
+                <li key={change}>{change}</li>
+              ))}
+            </ul>
+          </div>
+        ))}
       </Section>
     </main>
   );
