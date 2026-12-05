@@ -1,4 +1,5 @@
 import type { VelaClient } from './client';
+import { friendlyError } from './errors';
 
 export type Role = 'coach' | 'client';
 
@@ -127,26 +128,18 @@ export async function deleteMyAccount(supabase: VelaClient): Promise<{ error: st
   return { error: error?.message ?? null };
 }
 
-/** GDPR Article 15/20 — everything held about the signed-in client, as one object. */
+/**
+ * GDPR Article 15/20: everything held about the signed-in athlete, as one object.
+ *
+ * Built in the database (export_my_data), not here: some of it she can't read under her
+ * own policies (the flags her answers raised, what her coach did on her record), and a read
+ * from here stops at 1,000 rows, which a year of Apple Health readings passes. Throws if
+ * the export can't be made, so the app says so instead of sharing a file with gaps.
+ */
 export async function exportMyData(supabase: VelaClient): Promise<Record<string, unknown>> {
-  const { data: client } = await supabase.from('clients').select('*').maybeSingle();
-  const { data: profile } = await supabase.from('profiles').select('*').maybeSingle();
-  const { data: consents } = await supabase.from('consents').select('*');
-  const [{ data: wellness }, { data: cycle }, { data: periodStarts }, { data: foodLogs }] =
-    await Promise.all([
-      supabase.from('wellness_checks').select('*'),
-      supabase.from('cycle_context').select('*'),
-      supabase.from('period_starts').select('*'),
-      supabase.from('food_logs').select('*').order('logged_on'),
-    ]);
-  return {
-    exportedAt: new Date().toISOString(),
-    profile,
-    client,
-    consents,
-    wellness,
-    cycle,
-    periodStarts,
-    foodLogs,
-  };
+  const { data, error } = await supabase.rpc('export_my_data');
+  if (error) throw new Error(friendlyError(error.message));
+  if (!data || typeof data !== 'object' || Array.isArray(data))
+    throw new Error('The export came back empty. Please try again.');
+  return data as Record<string, unknown>;
 }
