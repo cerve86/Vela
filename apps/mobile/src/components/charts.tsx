@@ -1,3 +1,4 @@
+import { Fragment } from 'react';
 import { Text, View } from 'react-native';
 import Svg, {
   Circle,
@@ -466,4 +467,265 @@ function slope3(p0: Pt, p1: Pt, p2: Pt): number {
 function slope2(p0: Pt, p1: Pt, t: number): number {
   const h = p1.x - p0.x;
   return h > 0 ? (3 * (p1.y - p0.y)) / h - t : t;
+}
+
+/* ─────────────────────────────────────────────────────────────
+ * Week charts — one value per Monday-start week, this week last
+ * ───────────────────────────────────────────────────────────── */
+
+const WK_W = 300;
+const WK_H = 150;
+const WK_L = 30;
+const WK_R = 8;
+const WK_T = 16;
+const WK_B = 22;
+
+/** A "nice" axis top and step: 1, 2, 2.5 or 5 times a power of ten. */
+function niceAxis(max: number, ticks = 4): { top: number; step: number } {
+  const raw = Math.max(max, 1) / ticks;
+  const mag = Math.pow(10, Math.floor(Math.log10(raw)));
+  const step = [1, 2, 2.5, 5, 10].map((f) => f * mag).find((v) => v >= raw) ?? mag * 10;
+  return { step, top: step * Math.ceil(Math.max(max, 1) / step) };
+}
+
+export interface WeekPoint {
+  /** "30 Nov": the week's Monday, for the axis and the spoken summary. */
+  label: string;
+  value: number;
+  /** This week, still under way. */
+  current: boolean;
+}
+
+/** Gridlines with their values, and every other week's label back from this one. */
+function WeekAxes({
+  weeks,
+  top,
+  step,
+  y,
+  x,
+}: {
+  weeks: WeekPoint[];
+  top: number;
+  step: number;
+  y: (v: number) => number;
+  x: (i: number) => number;
+}) {
+  const t = useTheme();
+  const ticks: number[] = [];
+  for (let v = 0; v <= top + 1e-9; v += step) ticks.push(v);
+  const n = weeks.length;
+  return (
+    <>
+      {ticks.map((v) => (
+        <Line
+          key={`g${v}`}
+          x1={WK_L}
+          y1={y(v)}
+          x2={WK_W - WK_R}
+          y2={y(v)}
+          stroke={t.grid}
+          strokeWidth={v ? 0.6 : 1}
+        />
+      ))}
+      {ticks.map((v) => (
+        <SvgText
+          key={`t${v}`}
+          x={WK_L - 5}
+          y={y(v) + 3}
+          fontSize={8}
+          fill={t.textMuted}
+          textAnchor="end"
+        >
+          {String(+v.toFixed(1))}
+        </SvgText>
+      ))}
+      {weeks.map((w, i) =>
+        (n - 1 - i) % 2 ? null : (
+          <SvgText
+            key={`w${i}`}
+            x={i === n - 1 ? WK_W - WK_R : x(i)}
+            y={WK_H - 6}
+            fontSize={8}
+            fill={t.textMuted}
+            textAnchor={i === n - 1 ? 'end' : 'middle'}
+          >
+            {i === n - 1 ? 'this week' : w.label}
+          </SvgText>
+        ),
+      )}
+    </>
+  );
+}
+
+/**
+ * Weekly totals as bars. This week is a dashed outline marked "so far", so a Tuesday never
+ * reads as a short week. The same values are spoken as text for VoiceOver.
+ */
+export function WeekBars({
+  weeks,
+  what,
+  format = (v) => String(Math.round(v)),
+}: {
+  weeks: WeekPoint[];
+  /** What is charted, for VoiceOver: "Kilometres run each week". */
+  what: string;
+  format?: (v: number) => string;
+}) {
+  const t = useTheme();
+  const n = weeks.length;
+  const { top, step } = niceAxis(Math.max(...weeks.map((w) => w.value)));
+  const plot = WK_H - WK_T - WK_B;
+  const y = (v: number) => WK_T + plot * (1 - v / top);
+  const gap = (WK_W - WK_L - WK_R) / n;
+  const bw = gap * 0.62;
+  const x = (i: number) => WK_L + i * gap + gap / 2;
+  const said = weeks
+    .map((w) => `${w.current ? 'this week so far' : `week of ${w.label}`} ${format(w.value)}`)
+    .join(', ');
+
+  return (
+    <View accessible accessibilityRole="image" accessibilityLabel={`${what}: ${said}.`}>
+      <Svg viewBox={`0 0 ${WK_W} ${WK_H}`} style={{ width: '100%', height: WK_H }}>
+        <WeekAxes weeks={weeks} top={top} step={step} y={y} x={x} />
+        {weeks.map((w, i) => {
+          const h = plot * (w.value / top);
+          const left = x(i) - bw / 2;
+          if (w.current) {
+            const hh = Math.max(h, 3);
+            return (
+              <Fragment key={i}>
+                <Rect
+                  x={left}
+                  y={WK_H - WK_B - hh}
+                  width={bw}
+                  height={hh}
+                  rx={3}
+                  fill={t.brand[50]}
+                  stroke={t.brand[600]}
+                  strokeWidth={1.2}
+                  strokeDasharray="4 3"
+                />
+                <SvgText
+                  x={x(i)}
+                  y={WK_H - WK_B - hh - 4}
+                  fontSize={8}
+                  fill={t.textSecondary}
+                  textAnchor="middle"
+                >
+                  so far
+                </SvgText>
+              </Fragment>
+            );
+          }
+          return (
+            <Rect
+              key={i}
+              x={left}
+              y={WK_H - WK_B - Math.max(h, 0.5)}
+              width={bw}
+              height={Math.max(h, 0.5)}
+              rx={3}
+              fill={t.brand[600]}
+            />
+          );
+        })}
+      </Svg>
+    </View>
+  );
+}
+
+/**
+ * One value per week as a line: the longest run, building up. This week's point is hollow
+ * and joined by a dashed segment, since the week isn't over; a dashed rule marks a race
+ * distance when there is one to build towards.
+ */
+export function WeekLine({
+  weeks,
+  what,
+  target,
+  format = (v) => String(Math.round(v)),
+}: {
+  weeks: WeekPoint[];
+  what: string;
+  /** A reference value to draw as a dashed rule, e.g. 21.1 for a half marathon. */
+  target?: number | null;
+  format?: (v: number) => string;
+}) {
+  const t = useTheme();
+  const n = weeks.length;
+  const { top, step } = niceAxis(Math.max(...weeks.map((w) => w.value), target ?? 0));
+  const plot = WK_H - WK_T - WK_B;
+  const y = (v: number) => WK_T + plot * (1 - v / top);
+  const gap = (WK_W - WK_L - WK_R) / n;
+  const x = (i: number) => WK_L + i * gap + gap / 2;
+  const done = weeks.map((w, i) => ({ w, i })).filter(({ w }) => !w.current);
+  const cur = weeks.findIndex((w) => w.current);
+  const path = done
+    .map(({ w, i }, k) => `${k ? 'L' : 'M'}${x(i).toFixed(1)} ${y(w.value).toFixed(1)}`)
+    .join(' ');
+  const said = weeks
+    .map((w) => `${w.current ? 'this week so far' : `week of ${w.label}`} ${format(w.value)}`)
+    .join(', ');
+
+  return (
+    <View accessible accessibilityRole="image" accessibilityLabel={`${what}: ${said}.`}>
+      <Svg viewBox={`0 0 ${WK_W} ${WK_H}`} style={{ width: '100%', height: WK_H }}>
+        <WeekAxes weeks={weeks} top={top} step={step} y={y} x={x} />
+        {target ? (
+          <>
+            <Line
+              x1={WK_L}
+              y1={y(target)}
+              x2={WK_W - WK_R}
+              y2={y(target)}
+              stroke={t.accent[500]}
+              strokeWidth={1.2}
+              strokeDasharray="5 4"
+            />
+            <SvgText
+              x={WK_W - WK_R}
+              y={y(target) - 4}
+              fontSize={8}
+              fill={t.textSecondary}
+              textAnchor="end"
+            >
+              {`${target} km`}
+            </SvgText>
+          </>
+        ) : null}
+        {path ? (
+          <Path
+            d={path}
+            stroke={t.textPrimary}
+            strokeWidth={2}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            fill="none"
+          />
+        ) : null}
+        {cur > 0 ? (
+          <Line
+            x1={x(cur - 1)}
+            y1={y(weeks[cur - 1]!.value)}
+            x2={x(cur)}
+            y2={y(weeks[cur]!.value)}
+            stroke={t.textPrimary}
+            strokeWidth={1.4}
+            strokeDasharray="4 3"
+          />
+        ) : null}
+        {weeks.map((w, i) => (
+          <Circle
+            key={i}
+            cx={x(i)}
+            cy={y(w.value)}
+            r={3.2}
+            fill={w.current ? t.surface : t.textPrimary}
+            stroke={w.current ? t.textPrimary : t.surface}
+            strokeWidth={w.current ? 1.4 : 1.5}
+          />
+        ))}
+      </Svg>
+    </View>
+  );
 }

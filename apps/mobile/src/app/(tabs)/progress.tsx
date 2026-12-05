@@ -7,6 +7,10 @@ import { METRIC_META, challengeWeekNow, type MetricType } from '@vela/api';
 import {
   RECENT_DAYS,
   deriveMilestones,
+  kmWords,
+  loadWeeks,
+  longRunTargetKm,
+  runningWeeks,
   programmeWeeks,
   weekColumnCounts,
   weekRangeLabel,
@@ -15,7 +19,16 @@ import {
 } from '@vela/shared';
 import { Body, Card, Display, Screen } from '@/components/kit';
 import { Rise, Tap } from '@/components/motion';
-import { Heatmap, MonoChart, MonoHeader, TrendChart, type CellState } from '@/components/charts';
+import {
+  Heatmap,
+  MonoChart,
+  MonoHeader,
+  TrendChart,
+  WeekBars,
+  WeekLine,
+  type CellState,
+  type WeekPoint,
+} from '@/components/charts';
 import { MilestoneBlob } from '@/components/blobs';
 import { VelaIcon } from '@/components/brand';
 import { Illustration } from '@/components/Illustration';
@@ -33,14 +46,17 @@ import {
   useProgrammeSessions,
 } from '@/lib/data';
 import { useMyChallenges, type ClientChallenge } from '@/lib/challenges';
+import { useTraining } from '@/lib/training';
 
 /**
- * Progress: consistency first, measurements second.
+ * Progress, in three parts: showing up, then training, then the body.
  *
- * The ordering is the argument. Someone rehabilitating wants to know whether she is
- * showing up before she wants to know what her heart rate variability did, and putting
- * vitals at the top would quietly make the body's numbers the score. Attendance is the
- * thing she controls.
+ * The ordering is the argument. Someone training through rehab or a build wants to know
+ * whether she is showing up before she wants to know what her heart rate variability did,
+ * and putting vitals at the top would quietly make the body's numbers the score.
+ * Attendance is the thing she controls; what she ran and how hard comes next (the
+ * companion's weekly running, long run and training load, now here, from packages/shared
+ * training.ts); the body's response last.
  */
 
 /** Metrics offered in the vitals chart, in the order the chips appear. */
@@ -77,6 +93,7 @@ export default function ProgressScreen() {
   const assigned = useAssignedProgram();
   const programme = assigned.data?.kind === 'structured' ? assigned.data : null;
   const programmeSessions = useProgrammeSessions(programme);
+  const training = useTraining();
 
   const [metric, setMetric] = useState<MetricType>('resting_hr');
   /** How far back the vitals chart looks: one, two or four weeks. */
@@ -89,6 +106,7 @@ export default function ProgressScreen() {
       nutrition.reload();
       assigned.reload();
       programmeSessions.reload();
+      training.reload();
       // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []),
   );
@@ -179,6 +197,33 @@ export default function ProgressScreen() {
 
   const earnedCount = milestones.filter((m) => m.earned).length;
 
+  /** Training: kilometres and the long run by week, and effort × minutes by week. */
+  const running = useMemo(
+    () => runningWeeks(training.data.runs, todayIso),
+    [training.data.runs, todayIso],
+  );
+  const hasRuns = running.some((w) => w.km > 0);
+  const load = useMemo(
+    () => loadWeeks(training.data.efforts, todayIso),
+    [training.data.efforts, todayIso],
+  );
+  const kmPoints: WeekPoint[] = running.map((w) => ({
+    label: weekLabel(w.weekStart),
+    value: w.km,
+    current: w.current,
+  }));
+  const longPoints: WeekPoint[] = running.map((w) => ({
+    label: weekLabel(w.weekStart),
+    value: w.longest,
+    current: w.current,
+  }));
+  const loadPoints: WeekPoint[] = (load ?? []).map((w) => ({
+    label: weekLabel(w.weekStart),
+    value: w.load,
+    current: w.current,
+  }));
+  const target = longRunTargetKm(training.data.raceName, client?.goal ?? null);
+
   const loading = history.loading || metrics.loading;
   const meta = METRIC_META[metric];
 
@@ -201,9 +246,10 @@ export default function ProgressScreen() {
           </Card>
         ) : (
           <>
+            <SectionLabel>SHOWING UP</SectionLabel>
             <Rise>
               <Card style={{ borderRadius: 22 }}>
-                <CardHead icon="trend-wave" title="Showing up" />
+                <CardHead icon="trend-wave" title="Sessions kept" />
 
                 <View style={{ flexDirection: 'row', gap: 22, marginTop: 14 }}>
                   <Figure label="KEPT" value={String(kept)} accent />
@@ -309,7 +355,87 @@ export default function ProgressScreen() {
               </Rise>
             )}
 
-            <Rise delay={120}>
+            <SectionLabel>TRAINING</SectionLabel>
+            <Rise delay={100}>
+              <Card style={{ borderRadius: 22 }}>
+                <CardHead icon="trend-wave" title="Weekly running" />
+                {training.loading ? (
+                  <ActivityIndicator color={t.brand[600]} style={{ marginTop: 14 }} />
+                ) : hasRuns ? (
+                  <>
+                    <View style={{ marginTop: 14 }}>
+                      <WeekBars
+                        weeks={kmPoints}
+                        what="Kilometres run each week, last 8 weeks"
+                        format={kmWords}
+                      />
+                    </View>
+                    <Body size={12.5} color={t.textSecondary} style={{ marginTop: 8 }}>
+                      This week so far {kmWords(running[running.length - 1]!.km)} · last week{' '}
+                      {kmWords(running[running.length - 2]!.km)}
+                      {training.data.source === 'intervals'
+                        ? '. From intervals.icu.'
+                        : '. From Strava.'}
+                    </Body>
+                  </>
+                ) : (
+                  <Body size={13} color={t.textSecondary} style={{ marginTop: 8, lineHeight: 19 }}>
+                    Your weekly distance shows here once runs come through from your watch, through
+                    intervals.icu or Strava.
+                  </Body>
+                )}
+              </Card>
+            </Rise>
+
+            {hasRuns && (
+              <Rise delay={120}>
+                <Card style={{ borderRadius: 22 }}>
+                  <CardHead icon="trend-wave" title="Long run" />
+                  <View style={{ marginTop: 14 }}>
+                    <WeekLine
+                      weeks={longPoints}
+                      target={target}
+                      what="Longest run each week, last 8 weeks"
+                      format={kmWords}
+                    />
+                  </View>
+                  <Body
+                    size={12.5}
+                    color={t.textSecondary}
+                    style={{ marginTop: 8, lineHeight: 18 }}
+                  >
+                    {target
+                      ? 'Your longest run each week. The dashed line is the half-marathon distance, 21.1 km.'
+                      : 'Your longest run each week.'}
+                  </Body>
+                </Card>
+              </Rise>
+            )}
+
+            {load && (
+              <Rise delay={140}>
+                <Card style={{ borderRadius: 22 }}>
+                  <CardHead icon="trend-wave" title="Training load" />
+                  <View style={{ marginTop: 14 }}>
+                    <WeekBars
+                      weeks={loadPoints}
+                      what="Training load each week, effort times minutes, last 6 weeks"
+                    />
+                  </View>
+                  <Body
+                    size={12.5}
+                    color={t.textSecondary}
+                    style={{ marginTop: 8, lineHeight: 18 }}
+                  >
+                    Effort × minutes, from the effort you log after each session. This week so far{' '}
+                    {load[load.length - 1]!.load} · last week {load[load.length - 2]!.load}.
+                  </Body>
+                </Card>
+              </Rise>
+            )}
+
+            <SectionLabel>BODY</SectionLabel>
+            <Rise delay={160}>
               <Card style={{ borderRadius: 22 }}>
                 <CardHead icon="trend-wave" title="Sessions against soreness" />
                 {trendReady ? (
@@ -871,4 +997,25 @@ function weeklySoreness(sessions: { scheduledDate: string; painAfter: number | n
     out.push(scores.length ? scores.reduce((a, b) => a + b, 0) / scores.length / 10 : null);
   }
   return out;
+}
+
+/** A part of Progress: SHOWING UP, TRAINING, BODY. */
+function SectionLabel({ children }: { children: string }) {
+  const t = useTheme();
+  return (
+    <View accessible accessibilityRole="header" style={{ marginTop: 10, marginBottom: -4 }}>
+      <Body size={11} weight="bold" color={t.textMuted} style={{ letterSpacing: 0.6 }}>
+        {children}
+      </Body>
+    </View>
+  );
+}
+
+/** "30 Nov": a week by its Monday. */
+function weekLabel(iso: string): string {
+  return new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-GB', {
+    day: 'numeric',
+    month: 'short',
+    timeZone: 'UTC',
+  });
 }
