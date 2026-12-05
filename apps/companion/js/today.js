@@ -13,14 +13,12 @@
 
 /* ============ pure logic (no DOM): the check-in's rules ============ */
 
-const TD_AM = [
-  { k: "sleep", name: "Sleep", opts: ["Rough", "OK", "Good"] },
-  { k: "legs", name: "Legs", opts: ["Heavy", "Normal", "Fresh"] },
-  { k: "energy", name: "Energy", opts: ["Low", "Meh", "Good"] },
-  { k: "last_session", name: "Last session felt", short: "Last session", opts: ["Hard", "Moderate", "Easy"] }
-];
+// The check-in is the Vela app's own (VelaCheckin, js/checkin.js, generated from
+// packages/shared checkin.ts): the same four questions, the same suggestion from the
+// answers, and the same 0–4 readiness, whichever of the two she checks in on.
+const TD_AM = VelaCheckin.CHECKIN_QUESTIONS.map((q) => ({ k: q.key, name: q.name, short: q.short, opts: q.options }));
 // A rest day keeps the check-in short: legs and the last session only matter for training.
-const TD_REST_KEYS = ["sleep", "energy"];
+const TD_REST_KEYS = VelaCheckin.CHECKIN_REST_DAY_KEYS.slice();
 // The Vela app's five readiness steps (packages/shared tokens: tide).
 const TD_TIDE = ["Depleted", "Low", "Steady", "Good", "Strong"];
 const TD_WATCH = { rhr: [30, 120, "Resting HR is usually between 30 and 120 bpm."], hrv: [10, 200, "HRV is usually between 10 and 200 ms."] };
@@ -107,14 +105,9 @@ function tdVerdict(o) {
     b = o.vela >= 2 ? 2 : o.vela === 1 ? 1 : 0;
     if (b < 2) reasons.push("you marked " + TD_TIDE[o.vela].toLowerCase() + " in the Vela app");
   } else {
-    if (st.sleep === 0) reasons.push("sleep was short");
-    if (keys.indexOf("legs") >= 0 && st.legs === 0) reasons.push("your legs feel heavy");
-    if (st.energy === 0) reasons.push("energy's low");
     // Hard after a planned hard session is what was meant to happen, not a warning sign.
-    if (keys.indexOf("last_session") >= 0 && st.last_session === 0 && !c.prevHard) reasons.push("your last session felt hard");
-    const lows = reasons.length, max = keys.length * 2;
-    const feel = keys.reduce((s, k) => s + Math.max(st[k], 0), 0);
-    b = lows === 0 ? 2 : lows >= 3 || (lows >= 2 && feel <= max * 0.375) ? 0 : 1;
+    const f = VelaCheckin.checkinFeel(st, keys, { prevHard: !!c.prevHard });
+    b = f.level; reasons.push(...f.reasons);
   }
   // How she feels, before her numbers: a rough morning opens with empathy (below).
   const felt = b;
@@ -124,9 +117,8 @@ function tdVerdict(o) {
     // With only four readings this week the read can't be checked without its odd morning:
     // shown, but it doesn't change the suggestion.
     const firm = v.firm !== false;
-    let moved = false;
-    if (firm && g.stance === "rest" && b > 0) { b = 0; moved = true; reasons.push("your HRV trend points to real fatigue"); }
-    else if (firm && g.stance === "ease" && b === 2) { b = 1; moved = true; reasons.push("your HRV trend is asking for a little less"); }
+    const h = VelaCheckin.checkinWithHrv(b, { stance: g.stance, firm }), moved = h.level !== b;
+    if (moved) { b = h.level; reasons.push(h.reason); }
     // The tree's own summary of her week, which says so when a morning was left out or the
     // week is thin: "HRV below your range · steady day to day · a usual week".
     note = "Your 7-day trend: " + g.summary.replace(/ · /g, ", ") + "." +
@@ -139,7 +131,7 @@ function tdVerdict(o) {
   else if ((o.back === "busy" || o.back === "pending") && b === 2) { b = 1; reasons.unshift("it's your first day back"); }
   else if (o.back === "fresh" && b === 2) note = (note ? note + " " : "") + "First session back: start easy and build.";
 
-  const band = ["easy", "ease", "go"][b], PILL = ["Keep it easy", "Ease in", "Good to go"];
+  const band = ["easy", "ease", "go"][b], PILL = ["easy", "ease", "go"].map((x) => VelaCheckin.CHECKIN_PILL[x]);
   const lead = reasons.length ? reasons.join(", ").replace(/^./, (x) => x.toUpperCase()) + ". " : "";
   const T = c.title || "today's session";
   const smart = " A smart call, not a setback.";
@@ -198,11 +190,7 @@ function tdVerdict(o) {
 }
 
 // The four taps as the Vela app's readiness 0–4, never brighter than the verdict she saw.
-function tdReadiness(st, keys, band) {
-  const feel = keys.reduce((s, k) => s + Math.max(st[k], 0), 0);
-  const r = Math.round(feel / (keys.length * 2) * 4);
-  return Math.min(r, band === "easy" ? 1 : band === "ease" ? 2 : 4);
-}
+const tdReadiness = (st, keys, band) => VelaCheckin.checkinReadiness(st, keys, band);
 
 // Is the nutrition check worth putting on Today? Never done, or not in 8 weeks, or the first
 // two weeks of a block, or the last three weeks before her race. A check done in the last
@@ -237,7 +225,7 @@ const tdAppSession = (id) => "vela://session/" + encodeURIComponent(id);
 
 // The effort she logged after her last session (RPE 1–10) as a "Last session felt" answer:
 // 7 and up is Hard, 4 to 6 Moderate, 3 and under Easy.
-const tdEffortAnswer = (rpe) => (rpe >= 7 ? 0 : rpe >= 4 ? 1 : 2);
+const tdEffortAnswer = (rpe) => VelaCheckin.lastSessionFromRpe(rpe);
 
 // An intervals.icu calendar event in the shape Today reads, for an athlete with no plan in
 // Vela at all: the calendar is then her plan. id null, so nothing links to the Vela app.

@@ -1,14 +1,16 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useRouter } from 'expo-router';
 import { ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { saveWellness } from '@vela/api';
+import { wellnessFromCheckins } from '@vela/shared';
 import { Body, Button, Card, Display, Screen } from '@/components/kit';
 import { ChoiceChips } from '@/components/scales';
 import { useTheme } from '@/theme';
 import { useSession } from '@/lib/session';
 import { supabase } from '@/lib/supabase';
 import { startOfWeek, today } from '@/lib/data';
+import { useWeekCheckins } from '@/lib/checkin';
 
 /**
  * The week's four questions: sleep, fatigue, soreness, stress, each 1–5.
@@ -16,6 +18,11 @@ import { startOfWeek, today } from '@/lib/data';
  * One scale direction for all four, 1 good and 5 bad, with the words on every chip, so
  * nobody has to remember which way round sleep goes. Her physio reads them beside her
  * readiness taps; nothing here changes a session on its own.
+ *
+ * Her daily check-ins already answer three of them (sleep, energy as tiredness, legs as
+ * soreness), so those come filled in from the week's check-ins for her to confirm or
+ * change, and stress, the one they don't cover, comes first. Filled in, never saved
+ * unseen: what reaches her physio is what she sent.
  */
 type Key = 'sleep' | 'fatigue' | 'soreness' | 'stress';
 
@@ -47,7 +54,30 @@ export default function WellnessScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { client } = useSession();
+  const week = useWeekCheckins();
   const [answers, setAnswers] = useState<Partial<Record<Key, number>>>({});
+  // The answers filled in from her check-ins that she has not tapped yet.
+  const [filled, setFilled] = useState<Key[]>([]);
+  // As they were filled in, for the order and the intro: a tap must not move a card.
+  const [fromWeek, setFromWeek] = useState<Key[]>([]);
+  const [seeded, setSeeded] = useState(false);
+  useEffect(() => {
+    if (seeded || week.loading) return;
+    const from = wellnessFromCheckins(week.rows.map((r) => r.answers));
+    // Only into answers she hasn't given while they loaded.
+    const keys = (Object.keys(from) as (keyof typeof from)[]).filter(
+      (k) => from[k] !== undefined && answers[k] === undefined,
+    );
+    setAnswers((a) => ({ ...Object.fromEntries(keys.map((k) => [k, from[k]])), ...a }));
+    setFilled(keys);
+    setFromWeek(keys);
+    setSeeded(true);
+  }, [seeded, week.loading, week.rows, answers]);
+  // What she still has to answer first, then what her check-ins filled in.
+  const ordered = [
+    ...QUESTIONS.filter((q) => !fromWeek.includes(q.key)),
+    ...QUESTIONS.filter((q) => fromWeek.includes(q.key)),
+  ];
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -81,10 +111,12 @@ export default function WellnessScreen() {
       >
         <Display size={28}>This week</Display>
         <Body size={14} color={t.textSecondary} style={{ lineHeight: 20 }}>
-          Four quick questions for your physio. Think about the week as a whole.
+          {fromWeek.length
+            ? `${fromWeek.length === 3 ? 'Three' : fromWeek.length === 2 ? 'Two' : 'One'} of these come from your check-ins this week: change anything that’s off. Think about the week as a whole.`
+            : 'Four quick questions for your physio. Think about the week as a whole.'}
         </Body>
 
-        {QUESTIONS.map((q) => (
+        {ordered.map((q) => (
           <Card key={q.key} style={{ borderRadius: 22 }}>
             <Body size={15} weight="medium">
               {q.title}
@@ -93,9 +125,17 @@ export default function WellnessScreen() {
               <ChoiceChips
                 options={q.words.map((w, i) => ({ value: String(i + 1), label: w }))}
                 value={answers[q.key] !== undefined ? String(answers[q.key]) : null}
-                onChange={(v) => setAnswers((a) => ({ ...a, [q.key]: Number(v) }))}
+                onChange={(v) => {
+                  setAnswers((a) => ({ ...a, [q.key]: Number(v) }));
+                  setFilled((f) => f.filter((k) => k !== q.key));
+                }}
               />
             </View>
+            {filled.includes(q.key) && (
+              <Body size={12} color={t.textSecondary} style={{ marginTop: 10 }}>
+                From your check-ins this week. Tap to change.
+              </Body>
+            )}
           </Card>
         ))}
 

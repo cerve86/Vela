@@ -21,27 +21,38 @@ if (!existsSync(src)) {
   process.exit(1);
 }
 
-// The HRV decision tree is the Vela app's own (packages/shared/src/hrvGuidance.ts), so the
-// companion, the app and the coach's portal read her week the same way. The companion has
-// no bundler, so the module is transpiled into one plain script that sets a global,
-// VelaHrv, and written into the companion's own folder (committed, so the site also runs
-// on its own); every dev and build run regenerates it, so it cannot drift from the source.
-const treeTs = join(web, '..', '..', 'packages', 'shared', 'src', 'hrvGuidance.ts');
-const { outputText } = ts.transpileModule(readFileSync(treeTs, 'utf8'), {
-  compilerOptions: { target: ts.ScriptTarget.ES2019, module: ts.ModuleKind.ESNext },
-});
-const exported = [...outputText.matchAll(/^export (?:function|const) (\w+)/gm)].map((m) => m[1]);
-const body = outputText
-  .replace(/^export (?=(?:function|const) )/gm, '')
-  .replace(/^export \{\s*\};?\s*$/gm, '')
-  .trimEnd()
-  .replace(/^(?=.)/gm, '  ');
-writeFileSync(
-  join(src, 'js', 'hrv-guidance.js'),
-  `// GENERATED from packages/shared/src/hrvGuidance.ts by apps/web/scripts/copy-companion.mjs.\n` +
-    `// Do not edit: change the source, then run the script (npm run dev and build run it).\n` +
-    `const VelaHrv = (() => {\n${body}\n  return { ${exported.join(', ')} };\n})();\n`,
-);
+// Two of the companion's rules are the Vela app's own, from packages/shared, so the
+// companion, the app and the coach's portal read her the same way: the HRV decision tree
+// (hrvGuidance.ts) and the daily check-in (checkin.ts). The companion has no bundler, so
+// each module is transpiled into one plain script that sets a global and written into the
+// companion's own folder (committed, so the site also runs on its own); every dev and build
+// run regenerates them, so they cannot drift from the source. The modules import types
+// only, which transpiling erases.
+const shared = join(web, '..', '..', 'packages', 'shared', 'src');
+for (const [file, target, global] of [
+  ['hrvGuidance.ts', 'hrv-guidance.js', 'VelaHrv'],
+  ['checkin.ts', 'checkin.js', 'VelaCheckin'],
+]) {
+  const { outputText } = ts.transpileModule(readFileSync(join(shared, file), 'utf8'), {
+    compilerOptions: { target: ts.ScriptTarget.ES2019, module: ts.ModuleKind.ESNext },
+  });
+  if (/^import /m.test(outputText)) {
+    console.error(`[companion] ${file} imports at runtime; the companion copy cannot`);
+    process.exit(1);
+  }
+  const exported = [...outputText.matchAll(/^export (?:function|const) (\w+)/gm)].map((m) => m[1]);
+  const body = outputText
+    .replace(/^export (?=(?:function|const) )/gm, '')
+    .replace(/^export \{\s*\};?\s*$/gm, '')
+    .trimEnd()
+    .replace(/^(?=.)/gm, '  ');
+  writeFileSync(
+    join(src, 'js', target),
+    `// GENERATED from packages/shared/src/${file} by apps/web/scripts/copy-companion.mjs.\n` +
+      `// Do not edit: change the source, then run the script (npm run dev and build run it).\n` +
+      `const ${global} = (() => {\n${body}\n  return { ${exported.join(', ')} };\n})();\n`,
+  );
+}
 
 rmSync(out, { recursive: true, force: true });
 cpSync(src, out, {

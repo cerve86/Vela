@@ -5,6 +5,7 @@ import { ChevronRight, Frown, Laugh, Meh, Smile, SmilePlus, Utensils } from 'luc
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   activePlan,
+  CHECKIN_PILL,
   fuelTypeShort,
   fuelTypeFor,
   planMinutes,
@@ -50,6 +51,7 @@ import {
   useWellnessThisWeek,
 } from '@/lib/data';
 import { useDailyRead } from '@/lib/daily';
+import { checkinBand, useTodayCheckin } from '@/lib/checkin';
 import { syncHealthNow } from '@/lib/healthSync';
 import { useVitality } from '@/lib/vitality';
 import { useActivities } from '@/lib/integrations';
@@ -78,6 +80,7 @@ export default function TodayScreen() {
   const plan = useSessionPlan(week.todaySession?.id ?? null);
   const nutrition = useNutrition(1);
   const daily = useDailyRead();
+  const checkin = useTodayCheckin();
   const vitality = useVitality(daily.current);
   const activities = useActivities(7);
   /** Today's session came from a recorded activity rather than the plan: no prescription to show. */
@@ -116,6 +119,7 @@ export default function TodayScreen() {
         week.reload(),
         nutrition.reload(),
         daily.reload(),
+        checkin.reload(),
         plan.reload(),
         // A pull is an explicit ask, so it bypasses the automatic sync's interval and
         // re-reads Apple Health before the dials redraw. Without this the gesture claimed
@@ -135,6 +139,7 @@ export default function TodayScreen() {
     week.reload,
     nutrition.reload,
     daily.reload,
+    checkin.reload,
     plan.reload,
     vitality.reload,
     assigned.reload,
@@ -359,13 +364,17 @@ export default function TodayScreen() {
                   />
                 }
                 label={
-                  daily.current === null
-                    ? 'How do you feel?'
-                    : `${t.tide[daily.current]!.label} · ${capitalise(daily.currentWindow ?? daily.openWindow)}`
+                  checkin.today
+                    ? checkin.today.verdict === 'rest'
+                      ? 'Rest day'
+                      : CHECKIN_PILL[checkinBand(checkin.today)]
+                    : daily.current === null
+                      ? 'Check in'
+                      : `${t.tide[daily.current]!.label} · ${capitalise(daily.currentWindow ?? daily.openWindow)}`
                 }
-                onPress={() => router.push('/mood')}
-                onAdd={() => router.push('/mood')}
-                addLabel="Log how you feel"
+                onPress={() => router.push('/checkin')}
+                onAdd={() => router.push('/checkin')}
+                addLabel="Check in"
               />
             </View>
           </View>
@@ -379,8 +388,7 @@ export default function TodayScreen() {
           due={weekSoFar.due}
           goal={client?.goal ?? null}
           hasWrittenPlan={writtenPlan}
-          allLogged={daily.allLogged}
-          readGiven={daily.current !== null}
+          readGiven={checkin.today !== null || daily.current !== null}
         />
 
         {/* Her calendar: this week in a line, and the way in. */}

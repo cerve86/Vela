@@ -1,10 +1,11 @@
-import { useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { ActivityIndicator, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Clock } from 'lucide-react-native';
 import {
   activePlan,
+  CHECKIN_PILL,
   FUEL_BARRIER_LABEL,
   FUEL_ENOUGH_LABEL,
   FUEL_FOLLOWED_LABEL,
@@ -46,11 +47,13 @@ import { useTheme } from '@/theme';
 import { useSession } from '@/lib/session';
 import { useFuelCards, useLuteal, useSessionMeta, useSessionPlan, useWeightKg } from '@/lib/data';
 import { clock, useSessionLog } from '@/lib/sessionLog';
+import { freshnessFromToday, useTodayCheckin } from '@/lib/checkin';
 
 /**
  * A session: before, during, after.
  *
- * Before, she says how fresh she feels (0–10, the gate), anything acute, the pelvic-floor
+ * Before, she says how fresh she feels (0–10, the gate; it starts from today's check-in when
+ * she has done one, and she can change it), anything acute, the pelvic-floor
  * question when her physio has it on, and her symptom score. During, the movements are a
  * sheet to read — no ticking. After, how hard it was, how much of it she did, and how it
  * feels now. What she says before is written at once, because it decides today and raises
@@ -92,6 +95,19 @@ export default function SessionScreen() {
   const [fuelGut, setFuelGut] = useState<number | null>(null);
   const [fuelBarrier, setFuelBarrier] = useState<FuelBarrier | null>(null);
   const [nudge, setNudge] = useState<string | null>(null);
+
+  // Freshness starts from today's check-in, so she isn't asked how she feels twice in a
+  // morning. Once, before she has tapped it, and never over a session already started.
+  const checkin = useTodayCheckin();
+  const fromCheckin = useMemo(() => freshnessFromToday(checkin.today), [checkin.today]);
+  const [freshFromCheckin, setFreshFromCheckin] = useState(false);
+  const seededFresh = useRef(false);
+  useEffect(() => {
+    if (seededFresh.current || !fromCheckin || readiness !== null || log.started) return;
+    seededFresh.current = true;
+    setReadiness(fromCheckin.value);
+    setFreshFromCheckin(true);
+  }, [fromCheckin, readiness, log.started]);
 
   const loading = plan.loading || meta.loading || !log.restored;
   const title = meta.data?.title ?? 'Session';
@@ -236,7 +252,11 @@ export default function SessionScreen() {
               <View style={{ marginTop: 12 }}>
                 <NumberScale
                   value={readiness}
-                  onChange={setReadiness}
+                  onChange={(v) => {
+                    seededFresh.current = true;
+                    setFreshFromCheckin(false);
+                    setReadiness(v);
+                  }}
                   low="Empty"
                   high="Fresh"
                   word={READINESS_WORD}
@@ -244,6 +264,11 @@ export default function SessionScreen() {
                   label="Readiness"
                 />
               </View>
+              {freshFromCheckin && fromCheckin && (
+                <Body size={12} color={t.textSecondary} style={{ marginTop: 10, lineHeight: 17 }}>
+                  Set from today’s check-in ({CHECKIN_PILL[fromCheckin.band]}). Tap to change.
+                </Body>
+              )}
               {readiness !== null && acute === 'none' && (
                 <View style={{ marginTop: 14, gap: 4 }}>
                   <PlanTag label={active.tag} tone={active.tone} />
