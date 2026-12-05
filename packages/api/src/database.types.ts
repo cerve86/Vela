@@ -1781,6 +1781,7 @@ export type Database = {
       profiles: {
         Row: {
           avatar_path: string | null
+          contact_channel: string
           created_at: string
           first_name: string
           id: string
@@ -1793,6 +1794,7 @@ export type Database = {
         }
         Insert: {
           avatar_path?: string | null
+          contact_channel?: string
           created_at?: string
           first_name: string
           id: string
@@ -1805,6 +1807,7 @@ export type Database = {
         }
         Update: {
           avatar_path?: string | null
+          contact_channel?: string
           created_at?: string
           first_name?: string
           id?: string

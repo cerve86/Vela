@@ -2,6 +2,7 @@
 
 import { revalidatePath } from 'next/cache';
 import { createApiKey, friendlyError, listApiKeys, revokeApiKey } from '@vela/api';
+import type { ContactChannel } from '@vela/shared';
 import { createServerSupabase } from '@/lib/supabase/server';
 
 async function ctx() {
@@ -77,7 +78,7 @@ export async function revokeApiKeyAction(id: string): Promise<{ ok: boolean; err
 }
 
 /**
- * WhatsApp is how her athletes reach her: the companion's contact buttons open this link.
+ * Her WhatsApp link, for when WhatsApp is how her athletes reach her (contact_channel).
  * The same three shapes the database accepts (profiles.whatsapp_url's check): a chat
  * (wa.me/<digits>), the long form (api.whatsapp.com/send?phone=<digits>) and a group invite
  * (chat.whatsapp.com/<code>).
@@ -106,24 +107,33 @@ function normaliseWhatsApp(raw: string): string | 'country' | null {
   return WHATSAPP.test(fixed) && !/\s/.test(fixed) ? fixed : null;
 }
 
-/** Her own link, or "" when she hasn't set one. */
-export async function loadWhatsApp(): Promise<string> {
+/** Her channel and her own link ("" when she hasn't set one). */
+export async function loadContact(): Promise<{ channel: ContactChannel; url: string }> {
   const { supabase, userId } = await ctx();
-  if (!userId) return '';
+  if (!userId) return { channel: 'messages', url: '' };
   const { data } = await supabase
     .from('profiles')
-    .select('whatsapp_url')
+    .select('contact_channel, whatsapp_url')
     .eq('id', userId)
     .maybeSingle();
-  return data?.whatsapp_url ?? '';
+  return {
+    channel: data?.contact_channel === 'whatsapp' ? 'whatsapp' : 'messages',
+    url: data?.whatsapp_url ?? '',
+  };
 }
 
-export async function saveWhatsAppAction(
+/**
+ * How her athletes reach her, and her WhatsApp link. WhatsApp needs a link (the database
+ * checks it too: profiles_contact_channel_has_link); on messages the link is kept, so
+ * switching back is one click, and an empty field clears it.
+ */
+export async function saveContactAction(
   formData: FormData,
-): Promise<{ ok: boolean; url?: string; error?: string }> {
+): Promise<{ ok: boolean; channel?: ContactChannel; url?: string; error?: string }> {
   const { supabase, userId } = await ctx();
   if (!userId) return { ok: false, error: 'Not signed in.' };
 
+  const channel: ContactChannel = formData.get('channel') === 'whatsapp' ? 'whatsapp' : 'messages';
   const url = normaliseWhatsApp(String(formData.get('whatsapp') ?? ''));
   if (url === 'country')
     return {
@@ -137,16 +147,22 @@ export async function saveWhatsAppAction(
       error:
         'That isn’t a WhatsApp link. Paste a wa.me link (https://wa.me/6591234567), a group invite (https://chat.whatsapp.com/…), or just your number with its country code.',
     };
+  if (channel === 'whatsapp' && !url)
+    return {
+      ok: false,
+      error: 'Add your WhatsApp link or number, or choose Messages in Vela.',
+    };
 
-  // Her own row, under profiles_self_update; the column grant allows this one field.
+  // Her own row, under profiles_self_update; the column grants allow these two fields.
   const { data, error } = await supabase
     .from('profiles')
-    .update({ whatsapp_url: url || null })
+    .update({ contact_channel: channel, whatsapp_url: url || null })
     .eq('id', userId)
     .select('id');
   if (error) return { ok: false, error: friendlyError(error.message) };
-  if (!data?.length) return { ok: false, error: 'Could not save the link. Try again.' };
+  if (!data?.length) return { ok: false, error: 'Could not save. Try again.' };
 
   revalidatePath('/settings');
-  return { ok: true, url };
+  revalidatePath('/messages');
+  return { ok: true, channel, url };
 }

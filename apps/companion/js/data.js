@@ -33,31 +33,38 @@ async function myClient() {
 }
 async function myClientId() { const c = await myClient(); return c ? c.id : null; }
 
-// Who she is, for the shell: {client, firstName, coachFirstName, coachWhatsApp}. Her
-// coach's first name and WhatsApp link are read the way the Vela app reads her coach
-// (profiles, under profiles_client_reads_own_coach); all three are niceties, so a failed
-// read falls back to "" rather than failing.
+// Who she is, for the shell: {client, firstName, coachFirstName, coachWhatsApp,
+// coachChannel}. Her coach's first name, channel and WhatsApp link are read the way the Vela
+// app reads her coach (profiles, under profiles_client_reads_own_coach); all are niceties,
+// so a failed read falls back to "" rather than failing.
 async function myIdentity() {
-  const none = { client: null, firstName: "", coachFirstName: "", coachWhatsApp: "" };
+  const none = { client: null, firstName: "", coachFirstName: "", coachWhatsApp: "", coachChannel: "" };
   const user = await currentUser();
   if (!user) return none;
   const client = await myClient();
   if (!client) return none;
-  let names = {}, wa = "";
+  let names = {}, wa = "", channel = "";
   try {
     const read = (cols) => q(window.db.from("profiles").select(cols).in("id", [user.id, client.coach_id]), 6000);
-    // A Vela without the WhatsApp column yet must still give her the names.
-    const rows = await read("id, first_name, whatsapp_url").catch(() => read("id, first_name"));
+    // A Vela a release or two behind (no channel, no WhatsApp column) must still give her
+    // the names.
+    const rows = await read("id, first_name, whatsapp_url, contact_channel")
+      .catch(() => read("id, first_name, whatsapp_url"))
+      .catch(() => read("id, first_name"));
     (rows || []).forEach((p) => {
       names[p.id] = (p.first_name || "").trim();
-      if (p.id === client.coach_id) wa = (p.whatsapp_url || "").trim();
+      if (p.id === client.coach_id) {
+        wa = (p.whatsapp_url || "").trim();
+        channel = p.contact_channel === "messages" || p.contact_channel === "whatsapp" ? p.contact_channel : "";
+      }
     });
   } catch (e) { console.warn("[companion] names", e); }
   return {
     client,
     firstName: names[user.id] || (client.first_name_hint || "").trim(),
     coachFirstName: names[client.coach_id] || "",
-    coachWhatsApp: wa
+    coachWhatsApp: wa,
+    coachChannel: channel
   };
 }
 

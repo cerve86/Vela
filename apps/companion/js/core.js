@@ -39,7 +39,7 @@ function withTimeout(promise, ms, label) {
 
 /* ============ who she is ============ */
 // Filled once per signed-in user by the shell (from data.js myIdentity), read by every tab.
-let _identity = { client: null, firstName: "", coachFirstName: "", coachWhatsApp: "" };
+let _identity = { client: null, firstName: "", coachFirstName: "", coachWhatsApp: "", coachChannel: "" };
 let _uid = null;
 const userId = () => _uid;
 const client = () => _identity.client;
@@ -48,18 +48,29 @@ const firstName = () => _identity.firstName || "";
 // coachName({start:true}) for the start of a sentence.
 const coachName = (o) => _identity.coachFirstName || (o && o.start ? "Your coach" : "your coach");
 
-/* ============ reaching her coach: WhatsApp ============ */
-// WhatsApp is the channel; the companion never writes a message itself. The coach sets her
-// link once in portal Settings (profiles.whatsapp_url). The same three shapes the database
-// accepts: a chat (wa.me/<digits>), the long form (api.whatsapp.com/send?phone=…) and a
-// group invite (chat.whatsapp.com/<code>).
+/* ============ reaching her coach: one channel, the coach's choice ============ */
+// The coach picks one in portal Settings (profiles.contact_channel), and the Vela app and the
+// companion both follow it (packages/shared contact.ts): the thread in the Vela app, or her
+// WhatsApp (profiles.whatsapp_url). The companion never writes a message itself. The link
+// comes in the three shapes the database accepts: a chat (wa.me/<digits>), the long form
+// (api.whatsapp.com/send?phone=…) and a group invite (chat.whatsapp.com/<code>).
 const _WA_CHAT = /^https:\/\/(wa\.me\/[0-9]+|api\.whatsapp\.com\/send\?phone=[0-9]+)/i;
 const _WA_GROUP = /^https:\/\/chat\.whatsapp\.com\/[A-Za-z0-9]+/i;
-// Her coach's link, or "" when she hasn't set one (then there is no contact button at all).
+// Her coach's link when WhatsApp is the channel, or "" (then no WhatsApp button at all). A
+// Vela a release behind sends no channel: a set link then means WhatsApp, as the migration
+// that added the channel decided.
 const coachWhatsApp = () => {
+  if (_identity.coachChannel === "messages") return "";
   const u = String(_identity.coachWhatsApp || "").trim();
   return _WA_CHAT.test(u) || _WA_GROUP.test(u) ? u : "";
 };
+// Her coach reads messages in the Vela app: the contact buttons open its thread there.
+const VELA_MESSAGES = "vela://messages";
+const coachInApp = () => _identity.coachChannel === "messages";
+// The in-app button, for where a WhatsApp one would be.
+const coachAppLink = (coach) =>
+  '<a class="btn-secondary" href="' + VELA_MESSAGES + '">Message ' + esc(coach) +
+  ' in the Vela app<span class="sr-only"> (opens the Vela app)</span></a>';
 // The link is a group invite: everyone in the group sees what she posts there, so nothing
 // private (her clips, her week) is ever sent to it, and its button says it's the group.
 const coachWhatsAppIsGroup = () => _WA_GROUP.test(coachWhatsApp());
@@ -422,7 +433,7 @@ window.renderApp = async function (o) {
   const acct = $("acct");
   if (acct) { acct.hidden = !user; acct.open = false; }
   if ($("acctWho")) $("acctWho").textContent = user ? user.email || "" : "";
-  if (!user) { _identity = { client: null, firstName: "", coachFirstName: "", coachWhatsApp: "" }; _rendered.state = "ok"; showScreen("login"); return; }
+  if (!user) { _identity = { client: null, firstName: "", coachFirstName: "", coachWhatsApp: "", coachChannel: "" }; _rendered.state = "ok"; showScreen("login"); return; }
 
   // Only show "getting ready" if the lookup is slow, so a quick one doesn't flash.
   const slow = setTimeout(() => { if (seq === _seq && _rendered.state === "pending") showScreen("booting"); }, 400);

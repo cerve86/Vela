@@ -92,7 +92,10 @@ export default function PrivacyPage() {
         </p>
         <p>
           <strong>Messages.</strong> What you and your coach write to each other in the app, and any
-          request to move a session to another day.
+          request to move a session to another day. If your coach has chosen WhatsApp instead, the
+          app&apos;s message buttons open WhatsApp: what you write there is between you and your
+          coach, under WhatsApp&apos;s own terms, and Vela neither sees nor keeps it. From a
+          session, the session&apos;s name is typed in for you; nothing is sent until you send it.
         </p>
         <p>
           <strong>Postpartum context.</strong> Weeks postpartum, delivery type and whether you are

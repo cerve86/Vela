@@ -25,3 +25,4 @@ export * from './intervalsPush';
 export * from './mock';
 export * from './appleWorkout';
 export * from './training';
+export * from './contact';

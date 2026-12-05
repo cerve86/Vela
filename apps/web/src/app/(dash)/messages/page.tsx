@@ -29,6 +29,16 @@ export default async function MessagesPage({
 
   const roster = clients ?? [];
 
+  // Her channel (Settings). On WhatsApp the thread is for her notes: athletes read them in
+  // the app and reply on WhatsApp, so the composer says so.
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  const { data: me } = user
+    ? await supabase.from('profiles').select('contact_channel').eq('id', user.id).maybeSingle()
+    : { data: null };
+  const onWhatsApp = me?.contact_channel === 'whatsapp';
+
   // Every thread at once. A practice has tens of clients, not thousands, and one query per
   // thread would mean a request per row to render a sidebar.
   const threads = await Promise.all(
@@ -114,7 +124,9 @@ export default async function MessagesPage({
                       {t.name}
                     </span>
                     {last && (
-                      <span className="shrink-0 text-[11px] ink-3">{shortWhen(last.createdAt)}</span>
+                      <span className="shrink-0 text-[11px] ink-3">
+                        {shortWhen(last.createdAt)}
+                      </span>
                     )}
                   </div>
                   <div className={`mt-0.5 truncate text-xs ${unread ? '' : 'ink-2'}`}>
@@ -163,13 +175,26 @@ export default async function MessagesPage({
           <div className="flex flex-1 flex-col gap-2.5 overflow-auto p-6">
             {active.messages.length === 0 ? (
               <p className="mx-auto mt-8 max-w-sm text-center text-sm ink-2">
-                Nothing here yet. Anything you send lands in her app rather than her inbox, so
-                it sits beside the sessions it is about.
+                Nothing here yet. Anything you send lands in her app rather than her inbox, so it
+                sits beside the sessions it is about.
               </p>
             ) : (
               active.messages.map((m) => <Bubble key={m.id} message={m} />)
             )}
           </div>
+
+          {onWhatsApp && (
+            <p
+              className="border-t px-6 pt-3 text-xs ink-2"
+              style={{ borderColor: 'var(--border)', background: 'var(--surface)' }}
+            >
+              Your athletes reach you on WhatsApp. What you send here arrives in their app, and
+              their reply button opens WhatsApp.{' '}
+              <Link href="/settings" className="underline">
+                Change in Settings
+              </Link>
+            </p>
+          )}
 
           {/* Keyed so switching thread gives a fresh draft rather than carrying one over. */}
           <Composer

@@ -11,7 +11,7 @@
 begin;
 
 select
-  plan (249);
+  plan (255);
 
 -- Fixtures -----------------------------------------------------------------
 -- Token columns must be '' rather than NULL or GoTrue cannot scan the row.
@@ -2537,6 +2537,59 @@ select throws_ok (
   '42501',
   null,
   'but cannot read the movements in another client''s session'
+);
+
+reset role;
+
+-- One way to reach the coach (5 December 2026) -----------------------------------
+-- Her channel: hers to choose, WhatsApp only with a link to open, and her clients' to read.
+set local role authenticated;
+set local request.jwt.claim.sub = '00000000-0000-4000-8000-0000000000a1';
+
+select lives_ok (
+  $$update public.profiles set contact_channel = 'whatsapp'
+    where id = '00000000-0000-4000-8000-0000000000a1'$$,
+  'a coach with a WhatsApp link chooses WhatsApp'
+);
+
+select throws_ok (
+  $$update public.profiles set whatsapp_url = null
+    where id = '00000000-0000-4000-8000-0000000000a1'$$,
+  '23514',
+  null,
+  'and cannot take the link away while her athletes are sent to it'
+);
+
+set local request.jwt.claim.sub = '00000000-0000-4000-8000-0000000000c1';
+
+select is (
+  (select contact_channel from public.profiles where id = '00000000-0000-4000-8000-0000000000a1'),
+  'whatsapp',
+  'a client reads her coach''s channel'
+);
+
+select throws_ok (
+  $$update public.profiles set contact_channel = 'whatsapp'
+    where id = '00000000-0000-4000-8000-0000000000c1'$$,
+  '23514',
+  null,
+  'a client cannot be anyone''s WhatsApp'
+);
+
+set local request.jwt.claim.sub = '00000000-0000-4000-8000-0000000000c2';
+
+select is (
+  (select contact_channel from public.profiles where id = '00000000-0000-4000-8000-0000000000a2'),
+  'messages',
+  'a coach who has not chosen is on messages, even with a link set'
+);
+
+set local request.jwt.claim.sub = '00000000-0000-4000-8000-0000000000a1';
+
+select lives_ok (
+  $$update public.profiles set contact_channel = 'messages', whatsapp_url = null
+    where id = '00000000-0000-4000-8000-0000000000a1'$$,
+  'back on messages, the link can go'
 );
 
 reset role;

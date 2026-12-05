@@ -81,8 +81,8 @@ async function conLoadWho() {
   const use = (d) => {
     if (!d) return;
     _conWho.coach = d.coachFirstName || _conWho.coach;
-    // core.js's whatsAppHref reads her coach's link from here.
-    _identity = Object.assign({}, _identity, { coachFirstName: d.coachFirstName || "", coachWhatsApp: d.coachWhatsApp || "" });
+    // core.js's whatsAppHref and coachInApp read her coach's channel and link from here.
+    _identity = Object.assign({}, _identity, { coachFirstName: d.coachFirstName || "", coachWhatsApp: d.coachWhatsApp || "", coachChannel: d.coachChannel || "" });
   };
   try { const c = JSON.parse(localStorage.getItem("vela-cache-" + user.id + "-identity")); use(c && c.data); } catch (e) {}
   conRender();
@@ -207,7 +207,9 @@ function conStepMarkup(step) {
       const waBtn = wa
         ? '<a class="btn-secondary con-wa" href="' + esc(wa) + '" target="_blank" rel="noopener">' +
           (coachWhatsAppIsGroup() ? "Tell the WhatsApp group" : "WhatsApp " + esc(c)) + '<span class="sr-only"> (opens WhatsApp)</span></a>'
-        : "<p>Send " + esc(c) + " a message to let her know.</p>";
+        : _conWho.signedIn && coachInApp()
+          ? "<p>Send " + esc(c) + " a message in the Vela app to let her know.</p>" + coachAppLink(c)
+          : "<p>Send " + esc(c) + " a message to let her know.</p>";
       return '<h2 class="section-h3" id="conStepH" tabindex="-1">Tell ' + esc(c) + " you're set</h2>" +
         "<p>" + esc(C) + " links your account in Vela once she has accepted your request.</p>" + waBtn +
         (_conWho.signedIn ? '<div class="con-livebox">' + conLiveMarkup() + "</div>" : "") +

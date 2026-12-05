@@ -45,6 +45,7 @@ import {
 } from '@/components/scales';
 import { useTheme } from '@/theme';
 import { useCoachName, useSession } from '@/lib/session';
+import { useReachCoach } from '@/lib/contact';
 import { useFuelCards, useLuteal, useSessionMeta, useSessionPlan, useWeightKg } from '@/lib/data';
 import { clock, useSessionLog } from '@/lib/sessionLog';
 import { freshnessFromToday, useTodayCheckin } from '@/lib/checkin';
@@ -67,6 +68,7 @@ const rpeColor = (n: number) => (n <= 3 ? '#0E9F6E' : n <= 6 ? '#E8A200' : '#C41
 export default function SessionScreen() {
   const t = useTheme();
   const coach = useCoachName();
+  const reach = useReachCoach();
   const router = useRouter();
   // Presented as a sheet, which never reaches the status bar.
   const insets = useSafeAreaInsets();
@@ -704,14 +706,16 @@ export default function SessionScreen() {
               }}
             />
             <Button
-              label="Say something about it"
-              variant="secondary"
-              onPress={() =>
-                router.push({
-                  pathname: '/messages',
-                  params: { session: sessionId ?? '', about: title },
-                })
+              label={
+                reach.contact.channel === 'messages'
+                  ? 'Say something about it'
+                  : reach.contact.group
+                    ? 'Tell the WhatsApp group'
+                    : `Tell ${coach.ref} on WhatsApp`
               }
+              hint={reach.hint}
+              variant="secondary"
+              onPress={() => reach.open({ sessionId, title })}
             />
             <Button label="Keep for later" variant="secondary" onPress={() => router.back()} />
           </>
