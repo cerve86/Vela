@@ -1,34 +1,61 @@
 <!--
-  Client invitation email.
+  Client invitation email: Supabase dashboard → Authentication → Email Templates → Invite user.
+  Subject: You've been invited to Vela
 
-  A six-digit code rather than a link, on purpose. The coach starts this flow in a
-  browser and the client finishes it on their phone, and a tapped link cannot carry a
-  PKCE verifier across devices — it opens whichever browser the OS prefers and strands
-  the exchange. A typed code keeps the whole thing inside the app, on one device.
+  How she gets in (since 6 September 2026): the button opens the portal's welcome page,
+  which checks the link and asks her to choose a password; then she signs in to the Vela
+  app with her email and that password. The app has no code entry and no "I have an
+  invitation" button, so nothing here may send her to the app first. Until 5 December 2026
+  this email still said to, and athletes were left holding a code with nowhere to type it.
 
-  Entering this code is what sets email_confirmed_at: the code IS the verification.
+  The button carries a token hash that the welcome page verifies itself, in whatever browser
+  opens it (WelcomeForm), rather than the auth server's ConfirmationURL: a mail scanner that
+  opens links before she does would spend a ConfirmationURL, while a token hash is only
+  spent when the page runs. The six-digit code is the way round a button that won't open:
+  the same page takes her email and the code.
+
+  Apply it in the dashboard, not with `supabase config push`, which overwrites the auth
+  settings wholesale (docs/APP_STORE.md, docs/RELEASE.md).
 -->
 <h2>{{ .Data.coach_name }} has invited you to Vela</h2>
 
 <p>
-  {{ .Data.coach_name }} at {{ .Data.practice_name }} uses Vela to send you your
-  training programme and to follow how you're getting on between sessions.
+  {{ .Data.coach_name }} at {{ .Data.practice_name }} uses Vela to send you your training and
+  to follow how you're getting on between sessions.
 </p>
 
-<p>Open Vela on your iPhone, choose <strong>I have an invitation</strong>, and enter this code:</p>
+<p><strong>1.</strong> Choose a password:</p>
+
+<p>
+  <a
+    href="{{ .SiteURL }}/welcome?token_hash={{ .TokenHash }}&type=invite"
+    style="font-family:system-ui,sans-serif;font-size:17px;font-weight:700;color:#ffffff;background:#D93A24;padding:14px 26px;border-radius:999px;text-decoration:none;display:inline-block"
+    >Choose your password</a
+  >
+</p>
+
+<p>
+  <strong>2.</strong> Open the Vela app on your iPhone and sign in with this email address and
+  your new password.
+</p>
+
+<p style="color:#6B5B54;font-size:13px">
+  If the button doesn't open, go to <strong>www.vela-coaching.com/welcome</strong> and enter
+  your email address and this code:
+</p>
 
 <p
-  style="font-family:system-ui,sans-serif;font-size:34px;font-weight:800;letter-spacing:10px;color:#D93A24;background:#FFF1EA;padding:18px 24px;border-radius:16px;display:inline-block"
+  style="font-family:system-ui,sans-serif;font-size:28px;font-weight:800;letter-spacing:8px;color:#D93A24;background:#FFF1EA;padding:14px 20px;border-radius:14px;display:inline-block"
 >
   {{ .Token }}
 </p>
 
 <p style="color:#6B5B54;font-size:13px">
-  The code expires in one hour and can only be used once. If it has expired, ask
+  The button and the code work once and expire after an hour. If they have, ask
   {{ .Data.coach_name }} to send you a new invitation.
 </p>
 
 <p style="color:#8A7A71;font-size:12px">
-  Vela supports your treatment — it is not a medical device and does not provide
-  diagnosis. If you weren't expecting this invitation, you can ignore this email.
+  Vela supports your training. It is not a medical device and does not provide diagnosis. If
+  you weren't expecting this invitation, you can ignore this email.
 </p>

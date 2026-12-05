@@ -69,8 +69,10 @@ npx supabase config push    # auth settings and email templates
 ```
 
 Email template customisation requires custom SMTP — Supabase refuses it on the free tier
-with the default email provider, and the app's invite flow depends on a `{{ .Token }}`
-six-digit code that the stock template does not contain. This is configured: Resend, via
+with the default email provider, and the invitation email needs a token-hash link and a
+`{{ .Token }}` code that the stock template does not contain. Change templates in the
+dashboard: `config push` overwrites the auth settings wholesale, and has reverted the SMTP
+setup before. This is configured: Resend, via
 `auth.email.smtp` in `supabase/config.toml`, with the key read from `RESEND_API_KEY` rather
 than committed. Rotating that key means updating it in the Supabase dashboard as well.
 
@@ -117,8 +119,11 @@ Two things in the Supabase dashboard make this work and must stay true:
 - **Authentication → URL Configuration → Redirect URLs** must include
   `https://www.vela-coaching.com/welcome` (the invitation and reset emails redirect there).
 - **Authentication → Email Templates**: "Invite user" and "Reset password" are the two
-  templates clients receive. Their default links (`{{ .ConfirmationURL }}`) work as they
-  are; wording can be changed freely. The "Magic Link" template is only used by coaches.
+  templates clients receive. "Invite user" is `supabase/templates/invite.html`, pasted into
+  the dashboard (not pushed: see below): a button to `/welcome` carrying a token hash, then
+  "sign in to the app", with the six-digit code underneath for `/welcome`'s code form.
+  "Reset password" works with its default link (`{{ .ConfirmationURL }}`). The "Magic
+  Link" template is only used by coaches and the companion.
 
 ### Email templates (Supabase → Authentication → Email Templates)
 
