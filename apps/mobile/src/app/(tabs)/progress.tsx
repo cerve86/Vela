@@ -64,9 +64,11 @@ export default function ProgressScreen() {
 
   const history = useHistory(WEEKS_SHOWN);
   const metrics = useMetrics(CHART_METRICS, WEEKS_SHOWN * 7);
-  // Two weeks is enough for the fuel streak, which caps at seven days and only ever counts
-  // backwards from today. Pulling sixteen weeks of meals to answer that would be waste.
-  const nutrition = useNutrition(14);
+  // The fuel milestone exists only for a client who keeps a food log (her physio's switch,
+  // never with a restrictive-pattern flag). Once earned it stays earned, so it reads the
+  // same sixteen weeks as the other milestones; without a log there is nothing to read.
+  const foodLog = Boolean(client?.calorieTracking && !client.restrictivePattern);
+  const nutrition = useNutrition(foodLog ? WEEKS_SHOWN * 7 : 1);
   const challenges = useMyChallenges();
   const assigned = useAssignedProgram();
   const programme = assigned.data?.kind === 'structured' ? assigned.data : null;
@@ -156,7 +158,7 @@ export default function ProgressScreen() {
   /**
    * Milestones, computed from the record rather than stored.
    *
-   * `fuelDays` is the set of days that hold at least one meal — the streak asks "was
+   * `fuelDays` is the set of days that hold at least one meal — the milestone asks "was
    * anything logged", not how much, so a day with one banana counts the same as a day with
    * four meals. That is the right question for a habit.
    */
@@ -164,10 +166,11 @@ export default function ProgressScreen() {
     () =>
       deriveMilestones({
         sessions: history.data,
-        fuelDays: [...new Set(nutrition.data.entries.map((e) => e.loggedOn))],
+        fuelDays: foodLog ? [...new Set(nutrition.data.entries.map((e) => e.loggedOn))] : [],
+        foodLog,
         today: todayIso,
       }),
-    [history.data, nutrition.data.entries, todayIso],
+    [history.data, nutrition.data.entries, foodLog, todayIso],
   );
 
   const earnedCount = milestones.filter((m) => m.earned).length;
