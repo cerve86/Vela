@@ -11,7 +11,7 @@
 begin;
 
 select
-  plan (273);
+  plan (280);
 
 -- Fixtures -----------------------------------------------------------------
 -- Token columns must be '' rather than NULL or GoTrue cannot scan the row.
@@ -2742,6 +2742,69 @@ select throws_ok (
   '42501',
   null,
   'and nobody signed out can call it'
+);
+
+reset role;
+
+-- A coach's copy of one athlete's data (5 December 2026) --------------------------
+-- The same document she gets, for her own coach only, each download recorded; and the
+-- function that builds it takes any id, so nobody reaches it directly.
+set local role authenticated;
+set local request.jwt.claim.sub = '00000000-0000-4000-8000-0000000000c1';
+select set_config('test.her_export', (public.export_my_data () - 'auditLog')::text, true);
+
+set local request.jwt.claim.sub = '00000000-0000-4000-8000-0000000000a1';
+
+select is (
+  public.export_client_data ('00000000-0000-4000-8000-0000000000f1') #>> '{client,id}',
+  '00000000-0000-4000-8000-0000000000f1',
+  'her coach downloads her data'
+);
+
+select is (
+  (public.export_client_data ('00000000-0000-4000-8000-0000000000f1') - 'auditLog')::text,
+  current_setting('test.her_export'),
+  'the same document she gets from the app'
+);
+
+select ok (
+  public.export_client_data ('00000000-0000-4000-8000-0000000000f1') -> 'auditLog' @> '[{"action": "client.exported"}]',
+  'and the download is in her audit log'
+);
+
+select throws_ok (
+  $$select public.client_data_export ('00000000-0000-4000-8000-0000000000f1', '00000000-0000-4000-8000-0000000000c1')$$,
+  '42501',
+  null,
+  'nobody calls the builder directly, her coach included'
+);
+
+set local request.jwt.claim.sub = '00000000-0000-4000-8000-0000000000a2';
+
+select throws_ok (
+  $$select public.export_client_data ('00000000-0000-4000-8000-0000000000f1')$$,
+  '42501',
+  null,
+  'another coach cannot download her data'
+);
+
+set local request.jwt.claim.sub = '00000000-0000-4000-8000-0000000000c2';
+
+select throws_ok (
+  $$select public.export_client_data ('00000000-0000-4000-8000-0000000000f1')$$,
+  '42501',
+  null,
+  'nor can another athlete'
+);
+
+reset role;
+set local role anon;
+
+select throws_ok (
+  $$select public.export_client_data ('00000000-0000-4000-8000-0000000000f1')$$,
+  '42501',
+  null,
+  'nor anyone signed out'
 );
 
 reset role;

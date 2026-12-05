@@ -215,7 +215,9 @@ export default function PrivacyPage() {
           You can ask for a copy of everything held about you, ask for corrections, withdraw
           consent, or ask for it all to be deleted. The app has both a one-tap data export and
           account deletion in your profile — deletion is immediate and permanent, and it removes
-          your sessions, check-ins, measurements, food log, messages and consent records.
+          your sessions, check-ins, measurements, food log, messages and consent records. If you ask
+          the practice instead, your coach can download the same copy for you; each download is
+          recorded.
         </p>
         <p>
           You also have the right to complain to your data protection authority — in Singapore the

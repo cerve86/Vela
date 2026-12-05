@@ -2318,6 +2318,10 @@ export type Database = {
           week_no: number
         }[]
       }
+      client_data_export: {
+        Args: { p_client: string; p_profile: string }
+        Returns: Json
+      }
       client_freshness: {
         Args: { p_client: string; p_today?: string }
         Returns: {
@@ -2387,6 +2391,7 @@ export type Database = {
       }
       delete_my_account: { Args: never; Returns: undefined }
       ensure_calendar_token: { Args: { p_rotate?: boolean }; Returns: string }
+      export_client_data: { Args: { p_client_id: string }; Returns: Json }
       export_my_data: { Args: never; Returns: Json }
       get_session_plan: {
         Args: { p_session_id: string }
