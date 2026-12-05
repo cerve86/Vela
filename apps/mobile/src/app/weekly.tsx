@@ -7,11 +7,13 @@ import { Prose } from '@/components/prose';
 import { useTheme } from '@/theme';
 import { useWeeklyPlan } from '@/lib/data';
 import { useCoachName } from '@/lib/session';
+import { useReachCoach } from '@/lib/contact';
 
 /** This week's plan from her coach, read through. */
 export default function WeeklyPlanScreen() {
   const t = useTheme();
   const coach = useCoachName();
+  const reach = useReachCoach();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const plan = useWeeklyPlan();
@@ -73,8 +75,15 @@ export default function WeeklyPlanScreen() {
             <Prose body={plan.data.body} />
             <Body size={12.5} color={t.textMuted} style={{ textAlign: 'center', marginTop: 8 }}>
               {plan.data.via === 'assistant'
-                ? `Drafted with an assistant and sent by ${coach.ref}. If anything is unclear, or feels heavy or dragging, say so in Messages.`
-                : `From ${coach.ref}. If anything is unclear, or feels heavy or dragging, say so in Messages.`}
+                ? `Drafted with an assistant and sent by ${coach.ref}. `
+                : `From ${coach.ref}. `}
+              {`If anything is unclear, or feels heavy or dragging, say so ${
+                reach.contact.channel === 'messages'
+                  ? 'in Messages'
+                  : reach.contact.group
+                    ? 'in the WhatsApp group'
+                    : 'on WhatsApp'
+              }.`}
             </Body>
           </>
         ) : (

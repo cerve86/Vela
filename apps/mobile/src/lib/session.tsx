@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import { acceptMyInvite } from '@vela/api';
+import { IN_APP, coachContact, type CoachContact } from '@vela/shared';
 import { supabase } from './supabase';
 
 export interface ClientRecord {
@@ -33,6 +34,12 @@ export interface ClientRecord {
    * when it can't be read, and the app says "your coach" then (useCoachName).
    */
   coachFirstName: string | null;
+  /**
+   * How she reaches her coach: the thread in the app, or the coach's WhatsApp. The coach
+   * picks one in portal Settings, and every "message your coach" button follows it
+   * (useCoachContact).
+   */
+  coachContact: CoachContact;
 }
 
 interface SessionState {
@@ -150,7 +157,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     // Alongside the consent check, so the gate waits on one round trip, not two.
     const [coach, consents] = row
       ? await Promise.all([
-          supabase.from('profiles').select('first_name').eq('id', row.coach_id).maybeSingle(),
+          readCoach(row.coach_id),
           supabase
             .from('consents')
             .select('type, revoked_at')
@@ -175,7 +182,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
           pfGate: row.pf_gate ?? false,
           restrictivePattern: row.restrictive_pattern ?? false,
           calorieTracking: row.calorie_tracking ?? false,
-          coachFirstName: coach?.data?.first_name?.trim() || null,
+          coachFirstName: coach?.first_name?.trim() || null,
+          coachContact: coach ? coachContact(coach.contact_channel, coach.whatsapp_url) : IN_APP,
         }
       : null;
 
@@ -215,6 +223,32 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
 export function useSession() {
   return useContext(Ctx);
+}
+
+/**
+ * Her coach's row: name, channel and WhatsApp link. A Vela whose database is a release
+ * behind (no contact_channel yet) still gives the name; the channel then reads as the
+ * migration will set it (coachContact).
+ */
+async function readCoach(coachId: string): Promise<{
+  first_name: string | null;
+  contact_channel?: string | null;
+  whatsapp_url?: string | null;
+} | null> {
+  const full = await supabase
+    .from('profiles')
+    .select('first_name, contact_channel, whatsapp_url')
+    .eq('id', coachId)
+    .maybeSingle();
+  if (!full.error) return full.data;
+  const name = await supabase.from('profiles').select('first_name').eq('id', coachId).maybeSingle();
+  return name.data;
+}
+
+/** How she reaches her coach, as the coach chose in the portal. */
+export function useCoachContact(): CoachContact {
+  const { client } = useSession();
+  return client?.coachContact ?? IN_APP;
 }
 
 /**

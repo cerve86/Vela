@@ -177,11 +177,14 @@ export function Button({
   onPress,
   variant = 'primary',
   disabled,
+  hint,
 }: {
   label: string;
   onPress?: () => void;
   variant?: 'primary' | 'secondary';
   disabled?: boolean;
+  /** What happens beyond the label, for VoiceOver: "Opens WhatsApp". */
+  hint?: string;
 }) {
   const t = useTheme();
   const primary = variant === 'primary';
@@ -189,6 +192,9 @@ export function Button({
     <Pressable
       onPress={onPress}
       disabled={disabled}
+      accessibilityRole="button"
+      accessibilityHint={hint}
+      accessibilityState={{ disabled: !!disabled }}
       style={({ pressed }) => ({
         backgroundColor: primary ? t.brand[600] : 'transparent',
         borderWidth: primary ? 0 : 1,

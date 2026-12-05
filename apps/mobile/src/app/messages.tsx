@@ -12,16 +12,17 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ChevronLeft, Send } from 'lucide-react-native';
 import { listMessages, markRead, sendMessage, type Message } from '@vela/api';
-import { Body, Card, Screen } from '@/components/kit';
+import { Body, Button, Card, Screen } from '@/components/kit';
 import { Rise, Tap } from '@/components/motion';
 import { VelaMark } from '@/components/brand';
 import { Illustration } from '@/components/Illustration';
 import { useTheme } from '@/theme';
 import { useCoachName, useSession } from '@/lib/session';
+import { useReachCoach } from '@/lib/contact';
 import { supabase } from '@/lib/supabase';
 
 /**
- * The thread with your physiotherapist.
+ * The thread with her coach.
  *
  * Deliberately one conversation and no inbox: there is exactly one other person, and a
  * list of threads with a single row in it is furniture rather than navigation.
@@ -29,6 +30,10 @@ import { supabase } from '@/lib/supabase';
  * A session can be attached, which is what makes this worth having over text — "this one
  * hurt more than usual" is a different message when the session it refers to travels with
  * it, and the coach does not have to ask which day.
+ *
+ * When her coach has chosen WhatsApp (portal Settings), the thread is where the coach's
+ * notes and the programme notices still arrive, and it has no composer: replying opens
+ * WhatsApp, so there is one place her coach reads, not two.
  */
 export default function MessagesScreen() {
   const t = useTheme();
@@ -36,6 +41,8 @@ export default function MessagesScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { client } = useSession();
+  const reach = useReachCoach();
+  const onWhatsApp = reach.contact.channel === 'whatsapp';
   const { session: attachedSession, about } = useLocalSearchParams<{
     session?: string;
     about?: string;
@@ -146,7 +153,11 @@ export default function MessagesScreen() {
               {coach.name ?? 'Your coach'}
             </Body>
             <Body size={11} color={t.textSecondary}>
-              Replies land here, not by email
+              {onWhatsApp
+                ? reach.contact.group
+                  ? 'Notes land here. Reply in the WhatsApp group'
+                  : 'Notes land here. Reply on WhatsApp'
+                : 'Replies land here, not by email'}
             </Body>
           </View>
         </View>
@@ -172,8 +183,9 @@ export default function MessagesScreen() {
                   color={t.textSecondary}
                   style={{ textAlign: 'center', lineHeight: 19 }}
                 >
-                  Nothing here yet. Anything that felt off, or a question between appointments —
-                  this is the place for it.
+                  {onWhatsApp
+                    ? `Notes from ${coach.ref} land here, like a change to your programme. To talk to ${coach.ref}, use WhatsApp.`
+                    : 'Nothing here yet. Anything that felt off, or a question between appointments — this is the place for it.'}
                 </Body>
               </View>
             </Card>
@@ -181,7 +193,7 @@ export default function MessagesScreen() {
             messages.map((m, i) => <Bubble key={m.id} message={m} index={i} />)
           )}
 
-          {attachedSession && (
+          {attachedSession && !onWhatsApp && (
             <View
               style={{
                 alignSelf: 'flex-end',
@@ -214,56 +226,74 @@ export default function MessagesScreen() {
           </Body>
         )}
 
-        <View
-          style={{
-            flexDirection: 'row',
-            alignItems: 'flex-end',
-            gap: 8,
-            paddingHorizontal: t.space.lg,
-            paddingBottom: Math.max(insets.bottom, t.space.lg),
-            paddingTop: 8,
-          }}
-        >
-          <TextInput
-            value={draft}
-            onChangeText={setDraft}
-            multiline
-            placeholder={`Write to ${coach.ref}`}
-            placeholderTextColor={t.textMuted}
-            accessibilityLabel="Message"
+        {onWhatsApp ? (
+          <View
             style={{
-              flex: 1,
-              maxHeight: 120,
-              backgroundColor: t.inputFill,
-              borderRadius: 20,
-              paddingHorizontal: 16,
-              paddingTop: 12,
-              paddingBottom: 12,
-              color: t.textPrimary,
-              fontFamily: t.font.regular,
-              fontSize: 15,
-            }}
-          />
-          <Tap
-            onPress={send}
-            disabled={!draft.trim() || sending}
-            accessibilityLabel="Send"
-            style={{
-              width: 44,
-              height: 44,
-              borderRadius: 22,
-              alignItems: 'center',
-              justifyContent: 'center',
-              backgroundColor: draft.trim() && !sending ? t.brand[600] : t.softFill,
+              paddingHorizontal: t.space.lg,
+              paddingBottom: Math.max(insets.bottom, t.space.lg),
+              paddingTop: 8,
             }}
           >
-            <Send
-              size={18}
-              color={draft.trim() && !sending ? '#FFFFFF' : t.textMuted}
-              strokeWidth={2.2}
+            <Button
+              label={reach.label}
+              hint={reach.hint}
+              onPress={() =>
+                reach.open(about ? { sessionId: attachedSession ?? null, title: about } : undefined)
+              }
             />
-          </Tap>
-        </View>
+          </View>
+        ) : (
+          <View
+            style={{
+              flexDirection: 'row',
+              alignItems: 'flex-end',
+              gap: 8,
+              paddingHorizontal: t.space.lg,
+              paddingBottom: Math.max(insets.bottom, t.space.lg),
+              paddingTop: 8,
+            }}
+          >
+            <TextInput
+              value={draft}
+              onChangeText={setDraft}
+              multiline
+              placeholder={`Write to ${coach.ref}`}
+              placeholderTextColor={t.textMuted}
+              accessibilityLabel="Message"
+              style={{
+                flex: 1,
+                maxHeight: 120,
+                backgroundColor: t.inputFill,
+                borderRadius: 20,
+                paddingHorizontal: 16,
+                paddingTop: 12,
+                paddingBottom: 12,
+                color: t.textPrimary,
+                fontFamily: t.font.regular,
+                fontSize: 15,
+              }}
+            />
+            <Tap
+              onPress={send}
+              disabled={!draft.trim() || sending}
+              accessibilityLabel="Send"
+              style={{
+                width: 44,
+                height: 44,
+                borderRadius: 22,
+                alignItems: 'center',
+                justifyContent: 'center',
+                backgroundColor: draft.trim() && !sending ? t.brand[600] : t.softFill,
+              }}
+            >
+              <Send
+                size={18}
+                color={draft.trim() && !sending ? '#FFFFFF' : t.textMuted}
+                strokeWidth={2.2}
+              />
+            </Tap>
+          </View>
+        )}
       </KeyboardAvoidingView>
     </Screen>
   );

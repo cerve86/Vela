@@ -1,22 +1,24 @@
 import { Card } from '@/components/ui';
 import { adminClient } from '@/lib/impersonate';
 import { atCapacity, connectedAthletes, stravaConfig } from '@/lib/strava';
-import { loadApiKeys, loadWhatsApp } from './actions';
+import { loadApiKeys, loadContact } from './actions';
 import { ApiKeys } from './ApiKeys';
-import { WhatsApp } from './WhatsApp';
+import { Contact } from './Contact';
 
 export const metadata = { title: 'Settings — Vela' };
 
 export default async function SettingsPage() {
   const keys = await loadApiKeys();
   const strava = await loadStravaCapacity();
-  const whatsapp = await loadWhatsApp();
+  const contact = await loadContact();
 
   return (
     <div className="mx-auto max-w-4xl p-4 sm:p-6 md:p-8">
       <header className="mb-6">
         <h1 className="text-[30px] font-extrabold">Settings</h1>
-        <p className="mt-0.5 text-sm ink-2">Tools that act as you, and the keys that let them.</p>
+        <p className="mt-0.5 text-sm ink-2">
+          How athletes reach you, and the tools that act as you.
+        </p>
       </header>
 
       <Card title="API keys">
@@ -30,12 +32,12 @@ export default async function SettingsPage() {
         <ApiKeys keys={keys} />
       </Card>
 
-      <Card title="WhatsApp" className="mt-6">
+      <Card title="How athletes reach you" className="mt-6">
         <p className="mb-4 text-sm ink-2">
-          Your WhatsApp link for athletes. The companion&rsquo;s contact buttons open it, so a
-          message about a session or a filming clip reaches you where you already talk.
+          Pick one. Every &ldquo;message your coach&rdquo; button in the Vela app and the companion
+          opens it, so your athletes never have to guess where you&rsquo;ll read them.
         </p>
-        <WhatsApp url={whatsapp} />
+        <Contact channel={contact.channel} url={contact.url} />
       </Card>
 
       {strava && (

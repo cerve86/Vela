@@ -6,7 +6,7 @@
 
    The session card shows today's movements (with library photos and cues) and, before a
    long run, KEY session or race, a top-up line to Fuel. With no plan in Vela at all, her
-   intervals.icu calendar is the plan. Reaching the coach is WhatsApp (coachWhatsApp in
+   intervals.icu calendar is the plan. Reaching the coach is her channel (coachWhatsApp in
    core.js): nothing here writes a message.
 
    The movement radar and the full filming guide live on Strength (strength.js). */
@@ -335,7 +335,7 @@ function tdMarkup(o) {
       <div id="tdActs" class="tdactswrap" hidden>
         <div class="tdacts">
           <span id="tdRestWrap"></span>
-          ${wa ? `<a class="btn-secondary" href="${esc(wa)}" target="_blank" rel="noopener">${coachWhatsAppIsGroup() ? "Open the WhatsApp group" : "WhatsApp " + coach}<span class="sr-only"> (opens WhatsApp)</span></a>` : ""}
+          ${wa ? `<a class="btn-secondary" href="${esc(wa)}" target="_blank" rel="noopener">${coachWhatsAppIsGroup() ? "Open the WhatsApp group" : "WhatsApp " + coach}<span class="sr-only"> (opens WhatsApp)</span></a>` : coachInApp() ? coachAppLink(coachName()) : ""}
         </div>
         <p class="tdactout" id="tdActOut" role="status"></p>
       </div>
@@ -605,7 +605,7 @@ async function initToday(el) {
     inp.addEventListener("change", commitWatch);
   });
 
-  /* ---- under the verdict: rest today, or WhatsApp the coach (a plain link, in the markup) ---- */
+  /* ---- under the verdict: rest today, or reach the coach (a plain link, in the markup) ---- */
   function freeDay() {
     if (!S.week || S.week.icu) return null;
     const busy = {}; S.week.sessions.forEach((s) => { busy[s.date] = 1; });

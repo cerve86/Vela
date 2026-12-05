@@ -12,6 +12,7 @@ import { useCoach } from '@/lib/data';
 import { ConnectionsCard } from '@/components/connections';
 import { supabase } from '@/lib/supabase';
 import { useCoachName, useSession } from '@/lib/session';
+import { useReachCoach } from '@/lib/contact';
 import { clearWatchForSignOut, stopWatch } from '@/lib/appleWatch';
 
 /**
@@ -27,6 +28,7 @@ export default function ProfileScreen() {
   const { session, client, refresh } = useSession();
   const coach = useCoach();
   const coachName = useCoachName();
+  const reach = useReachCoach();
 
   const [exporting, setExporting] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -175,7 +177,7 @@ export default function ProfileScreen() {
             </View>
           </View>
           <View style={{ marginTop: 16 }}>
-            <Button label="Send a message" onPress={() => router.push('/messages')} />
+            <Button label={reach.label} hint={reach.hint} onPress={() => reach.open()} />
           </View>
         </Card>
 
