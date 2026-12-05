@@ -51,9 +51,7 @@ export function DoneForm({
           <span className="font-semibold" style={{ color: palette.status.good }}>
             Marked as done.
           </span>{' '}
-          <span className="ink-2">
-            Every set counts as completed. Your physiotherapist can see it.
-          </span>
+          <span className="ink-2">Every set counts as completed. Your coach can see it.</span>
         </div>
       ) : (
         <form
