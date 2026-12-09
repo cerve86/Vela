@@ -141,8 +141,8 @@ const nutCoach = (start) => _nutWho.coach || (start ? "Your coach" : "your coach
 const nutPrivacy = () => "Private to this phone unless you choose to share it with " + nutCoach() + ".";
 const nutDate = (ms) => fmtDay(ymdLocal(new Date(ms)));
 const nutReduced = () => window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-// Back to the tab she came from (a referrer carries no #): Fuel, which is where the check is
-// opened now; ?from=today only from an old link.
+// Back to the tab she came from (a referrer carries no #): Today links here with
+// ?from=today, Fuel with ?from=fuel; with neither, Fuel.
 const nutFrom = () => (new URLSearchParams(location.search).get("from") === "today" ? "today" : "fuel");
 // Came straight from the companion: going back through history returns her to the tab and
 // the place she left (and lets Fuel refresh its "Last done" line on pageshow).

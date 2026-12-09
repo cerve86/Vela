@@ -22,15 +22,20 @@ if (!existsSync(src)) {
 }
 
 // Where the companion follows a rule of the Vela app's, it runs the app's own code from
-// packages/shared, so the companion, the app and the coach's portal agree: how an athlete
-// reaches her coach (contact.ts). The companion has no bundler, so each module is
-// transpiled into one plain script that sets a global and written into the companion's own
-// folder (committed, so the site also runs on its own); every dev and build run regenerates
-// them, so they cannot drift from the source. The modules import types only, which
-// transpiling erases. (Today's check-in and Progress, which ran checkin.ts and
-// hrvGuidance.ts here, now live in the Vela app alone.)
+// packages/shared, so the companion, the app and the coach's portal agree: the HRV decision
+// tree (hrvGuidance.ts), the daily check-in (checkin.ts), how an athlete reaches her coach
+// (contact.ts) and whether her consent covers the current privacy policy (privacy.ts). The
+// companion has no bundler, so each module is transpiled into one plain script that sets a
+// global and written into the companion's own folder (committed, so the site also runs on
+// its own); every dev and build run regenerates them, so they cannot drift from the
+// source. The modules import types only, which transpiling erases.
 const shared = join(web, '..', '..', 'packages', 'shared', 'src');
-for (const [file, target, global] of [['contact.ts', 'contact.js', 'VelaContact']]) {
+for (const [file, target, global] of [
+  ['hrvGuidance.ts', 'hrv-guidance.js', 'VelaHrv'],
+  ['checkin.ts', 'checkin.js', 'VelaCheckin'],
+  ['contact.ts', 'contact.js', 'VelaContact'],
+  ['privacy.ts', 'privacy.js', 'VelaPrivacy'],
+]) {
   const { outputText } = ts.transpileModule(readFileSync(join(shared, file), 'utf8'), {
     compilerOptions: { target: ts.ScriptTarget.ES2019, module: ts.ModuleKind.ESNext },
   });

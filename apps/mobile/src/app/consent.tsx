@@ -4,7 +4,13 @@ import { Linking, Pressable, ScrollView, View } from 'react-native';
 import { Check } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { recordConsent, signOut } from '@vela/api';
-import { PRIVACY_POLICY_VERSION, changesSince, policyDate, type SignUpConsent } from '@vela/shared';
+import {
+  CONSENT_ITEMS,
+  PRIVACY_POLICY_VERSION,
+  changesSince,
+  policyDate,
+  type SignUpConsent,
+} from '@vela/shared';
 import { Body, Button, Card, Display, Screen } from '@/components/kit';
 import { YourDataCard } from '@/components/yourData';
 import { useTheme } from '@/theme';
@@ -16,26 +22,8 @@ import { useCoachName, useSession } from '@/lib/session';
 /** The privacy policy in full: the portal's public page, which says the same version. */
 const PRIVACY_URL = `${PORTAL_URL}/privacy`;
 
-const ITEMS: { type: SignUpConsent; title: string; body: string; required: boolean }[] = [
-  {
-    type: 'health_data_processing',
-    title: 'Processing my health data',
-    body: 'I agree that Vela may store what I record (training, check-ins, pain and symptom answers, body measurements, Apple Health readings, and my food log if my coach turns it on) and share it with my coach so they can adjust my training.',
-    required: true,
-  },
-  {
-    type: 'privacy',
-    title: 'Privacy policy',
-    body: 'I have read how my data is stored, how long it is kept, and how to export or delete it at any time.',
-    required: true,
-  },
-  {
-    type: 'tos',
-    title: 'Terms of use',
-    body: 'I understand Vela supports my training and is not a medical device, and does not provide diagnosis.',
-    required: true,
-  },
-];
+/** The companion asks the same, from the same list (packages/shared privacy.ts). */
+const ITEMS = CONSENT_ITEMS;
 
 /**
  * Explicit consent capture. Health data is GDPR Article 9 special-category data, so
@@ -67,7 +55,8 @@ export default function ConsentScreen() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const allRequired = ITEMS.filter((i) => i.required).every((i) => granted[i.type]);
+  // All three are required.
+  const allRequired = ITEMS.every((i) => granted[i.type]);
 
   async function submit() {
     setSaving(true);

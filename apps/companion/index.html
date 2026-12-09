@@ -45,6 +45,28 @@
 .coach-foot{margin:var(--sp-4) 0 0;text-align:center;font-size:var(--fs-2);color:var(--muted)}
 .coach-foot a{color:var(--accent);display:inline-block;padding:var(--sp-3) var(--sp-1);margin:calc(-1 * var(--sp-3)) 0}
 #notClient .card{margin-top:40px}
+/* Consent and "Your data" (js/consent.js). */
+.cnscreen{display:flex;flex-direction:column;gap:var(--sp-4);padding-top:var(--sp-4)}
+.cnscreen p{margin:0 0 var(--sp-3)}
+.cnscreen a{color:var(--accent);font-weight:600;text-underline-offset:3px}
+.cn-new{margin:0 0 var(--sp-3)}
+.cn-new .cn-newh{font-weight:600;margin:0 0 var(--sp-2)}
+.cn-new ul{margin:0;padding-left:1.2em;font-size:var(--fs-2);color:var(--muted)}
+.cn-new li{margin:0 0 var(--sp-2)}
+.cn-items{border:0;margin:0 0 var(--sp-3);padding:0;display:flex;flex-direction:column;gap:var(--sp-3)}
+.cnscreen .cn-item{display:flex;gap:var(--sp-3);align-items:flex-start;margin:0;padding:var(--sp-3);border:1px solid var(--line);border-radius:var(--r-md);cursor:pointer;font-weight:400}
+.cnscreen .cn-item:has(input:checked){border-color:var(--accent)}
+.cn-item input{flex:none;width:22px;height:22px;margin:2px 0 0;accent-color:var(--accent)}
+.cn-item .cn-body{display:block;margin-top:var(--sp-1);font-size:var(--fs-2);color:var(--muted);line-height:1.45}
+.cn-err:empty,.cn-out:empty{display:none}
+.cn-err{color:var(--bad);font-weight:600;font-size:var(--fs-2)}
+.cn-out{font-size:var(--fs-2);color:var(--ink)}
+.cn-foot{text-align:center}
+.cn-rather .section-s{margin:0}
+.cn-del summary{cursor:pointer;color:var(--bad);font-weight:600;min-height:var(--tap);display:flex;align-items:center}
+.cn-del input{display:block;width:100%;min-height:var(--tap);padding:var(--sp-3);border:1px solid var(--field-line);border-radius:var(--r-sm);background:var(--surface);color:var(--ink);font-size:var(--fs-3)}
+.btn-primary.cn-danger{background:var(--bad)}
+.btn-primary:disabled{opacity:.45;cursor:default}
 /* A long address wraps at the @ and the dots (signin.js adds the break points), never mid-word. */
 .acct .menu{min-width:240px;max-width:min(320px,calc(100vw - 32px))}
 .acct .menu .who{margin:0;font-size:var(--fs-2);color:var(--ink);word-break:normal;overflow-wrap:anywhere}
@@ -89,9 +111,11 @@
       <summary aria-label="Your account"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></summary>
       <div class="menu">
         <p class="who"><span class="who-l">Signed in as</span><span id="acctWho"></span></p>
-        <!-- vela:// is the Vela app's own scheme (apps/mobile/app.json); it opens the app's home. -->
+        <!-- vela:// is the Vela app's own scheme (apps/mobile/app.json); it opens the app's home,
+             for someone who has it. The companion works without it. -->
         <a class="btn-secondary" href="connect.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="3"/><path d="M9 6V3h6v3"/><path d="M9 18v3h6v-3"/><path d="M12 10v2l1.5 1"/></svg>Connect your watch</a>
         <a class="btn-secondary" href="vela://"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M11 18h2"/></svg>Open the Vela app</a>
+        <button type="button" class="btn-secondary" onclick="showYourData()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>Your data</button>
         <button type="button" class="btn-secondary" onclick="signOut()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg>Sign out</button>
       </div>
     </details>
@@ -180,6 +204,9 @@
     </div>
   </main>
 
+  <!-- CONSENT: the Vela app's ask, before anything else; and "Your data" (js/consent.js) -->
+  <main id="consent" class="signin cnscreen" hidden></main>
+
   <!-- VELA COULDN'T BE REACHED, AND NOTHING WAS SAVED ON THIS PHONE YET -->
   <main id="bootError" hidden>
     <div class="card">
@@ -218,10 +245,16 @@
 <script src="js/supabaseClient.js"></script>
 <script src="js/contact.js"></script>
 <script src="js/core.js"></script>
+<script src="js/hrv-guidance.js"></script>
+<script src="js/checkin.js"></script>
+<script src="js/privacy.js"></script>
 <script src="js/data.js"></script>
+<script src="js/data-today.js"></script>
 <script src="js/data-fuel.js"></script>
 <script src="js/data-strength.js"></script>
+<script src="js/data-library.js"></script>
 <script src="js/auth.js"></script>
+<script src="js/consent.js"></script>
 <script src="js/today.js"></script>
 <script src="js/fuel.js"></script>
 <script src="js/strength.js"></script>

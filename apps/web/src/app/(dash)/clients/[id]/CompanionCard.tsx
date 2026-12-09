@@ -97,7 +97,8 @@ export function CompanionCard({
       {checks.length === 0 ? (
         <p className="text-sm ink-2">
           No morning checks in the last 14 days. {firstName} answers four quick questions in the
-          Vela app&rsquo;s daily check-in, and they appear here with the suggestion she was shown.
+          daily check-in, in the Vela app or on Today in the companion, and they appear here with
+          the suggestion she was shown.
         </p>
       ) : (
         <div className="overflow-x-auto">

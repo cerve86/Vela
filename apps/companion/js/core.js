@@ -65,8 +65,8 @@ const coachWhatsAppIsGroup = () => _coachContact().group;
 // comes back as it is; "" when her coach is on messages.
 const whatsAppHref = (text) => VelaContact.whatsAppHref(_coachContact(), text) || "";
 // The Vela app's own links (its scheme, apps/mobile app.json): her day, the check-in, her
-// progress and the thread with her coach. The Vela app is her home; the companion points
-// there for all of them.
+// progress and the thread with her coach. The app is optional: the companion has her day,
+// check-in and progress too, and these only open the app for someone who has it.
 const VELA_APP = { today: "vela://", checkin: "vela://checkin", progress: "vela://progress", messages: "vela://messages" };
 // Her coach reads messages in the Vela app: the contact buttons open its thread there.
 const coachInApp = () => _identity.coachChannel === "messages";
@@ -131,6 +131,16 @@ function exMatch(lib, name) {
 // flagged a restrictive pattern.
 const showAmounts = () => !(_identity.client && _identity.client.restrictive_pattern);
 const showCalories = () => !!(_identity.client && _identity.client.calorie_tracking) && showAmounts();
+
+/* ============ her HRV week: the Vela app's tree, never one morning ============ */
+// VelaHrv.hrvGuidance (js/hrv-guidance.js, generated from packages/shared hrvGuidance.ts):
+// the same read as the Vela app and the coach's portal. It already leaves out a single
+// morning that alone would tip the week (g.oneOff), and marks a week of only four readings
+// as a hint (g.firm false). → {g: hrvGuidance result or null, firm, oneOff}
+function hrvRead(input) {
+  const g = typeof VelaHrv === "undefined" ? null : VelaHrv.hrvGuidance(input);
+  return g ? { g, firm: g.firm, oneOff: g.oneOff } : { g: null };
+}
 
 /* ============ offline-aware cache ============ */
 // Fresh data when Vela answers, and a copy on the phone for when it doesn't. Keys are
@@ -343,7 +353,7 @@ function goTo(hash) {
 }
 
 function showScreen(id) {
-  ["login", "notClient", "bootError", "booting", "app"].forEach((s) => { const el = $(s); if (el) el.hidden = s !== id; });
+  ["login", "notClient", "consent", "bootError", "booting", "app"].forEach((s) => { const el = $(s); if (el) el.hidden = s !== id; });
   const tabs = $("tabs"); if (tabs) tabs.hidden = id !== "app";
 }
 
@@ -433,6 +443,9 @@ window.renderApp = async function (o) {
   _rendered.state = "ok";
   // "Not an athlete" only when Vela answered and there really is no client row.
   if (!_identity.client) { showScreen("notClient"); return; }
+  // Her consent comes first, as in the Vela app: missing, withdrawn or for an older privacy
+  // policy, the consent screen takes over until she agrees (js/consent.js).
+  if (typeof consentGate === "function" && consentGate(_identity)) return;
   showScreen("app");
   const start = parseHash(location.hash);
   if (!start) history.replaceState(null, "", "#today");

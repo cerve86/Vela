@@ -17,6 +17,28 @@ export const PRIVACY_POLICY_VERSION = '2026-12-05';
 export const SIGN_UP_CONSENTS = ['health_data_processing', 'privacy', 'tos'] as const;
 export type SignUpConsent = (typeof SIGN_UP_CONSENTS)[number];
 
+/**
+ * What she agrees to, item by item, in her words: the Vela app's consent screen and the
+ * companion's ask the same, so either one's record covers both. All three are required.
+ */
+export const CONSENT_ITEMS: { type: SignUpConsent; title: string; body: string }[] = [
+  {
+    type: 'health_data_processing',
+    title: 'Processing my health data',
+    body: 'I agree that Vela may store what I record (training, check-ins, pain and symptom answers, body measurements, Apple Health readings, and my food log if my coach turns it on) and share it with my coach so they can adjust my training.',
+  },
+  {
+    type: 'privacy',
+    title: 'Privacy policy',
+    body: 'I have read how my data is stored, how long it is kept, and how to export or delete it at any time.',
+  },
+  {
+    type: 'tos',
+    title: 'Terms of use',
+    body: 'I understand Vela supports my training and is not a medical device, and does not provide diagnosis.',
+  },
+];
+
 export interface PolicyChange {
   version: string;
   /** What changed, in her words: what the review screen and the privacy page list. */

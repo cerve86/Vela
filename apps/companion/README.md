@@ -1,15 +1,17 @@
 # Vela Companion
 
-The athletes' web companion: a mobile-first, installable PWA in plain HTML/CSS/JS. The
-**Vela app** is the athlete's home (today's session, the daily check-in, the week, Progress,
-messages); the companion keeps what her coach curates and what has no place in the app.
-Four tabs: **Today** (a card that opens the Vela app there: Today, the check-in, Progress,
-and her coach's contact), **Fuel**, **Strength** (her movement profile, filming guide and
-exercises) and **Library** (Routes, Learn). Plus the energy and nutrition check
-(`nutrition.html`) and the watch guide (`connect.html`). Its design notes, spec and roadmap
-are in [`docs/`](docs/); start with [`docs/HANDOFF.md`](docs/HANDOFF.md). The docs describe
-the companion before it handed Today, the check-in and Progress to the Vela app
-(5 December 2026).
+The athletes' web companion: a mobile-first, installable PWA in plain HTML/CSS/JS that
+works on any phone, **with or without the Vela app**. Four tabs: **Today** (today's
+session, the daily check-in and its suggestion, the week), **Fuel**, **Strength** (her
+movement profile, filming guide and exercises) and **Library** (Routes, Learn, Progress).
+Plus the energy and nutrition check (`nutrition.html`) and the watch guide
+(`connect.html`). Its design notes, spec and roadmap are in [`docs/`](docs/); start with
+[`docs/HANDOFF.md`](docs/HANDOFF.md).
+
+From 5 to 9 December 2026 the companion handed Today, the check-in and Progress to the Vela
+app (#75), which left athletes without the app (any Android phone, or an iPhone whose
+TestFlight build had expired) with nothing to do in it. They are back: the app is an
+extra, linked from Today and the account menu, never the way in.
 
 This folder is the source. The portal (`apps/web`) hosts it at
 **`https://www.vela-coaching.com/companion`**: `apps/web/scripts/copy-companion.mjs` copies
@@ -39,11 +41,17 @@ additively.
   movements she isn't cleared for left out). Every row keys on `clients.id` or `coaches.id` and
   uses `is_the_client` / `is_coach_of`, like the rest of the schema. No existing table or
   policy changed.
-- **Her day is the Vela app's.** Today's session, the daily check-in (the same
-  `companion_readiness` row the companion used to write), "I'll rest today", the week and
-  Progress all live in the Vela app. The companion's Today and Library link into it with the
-  app's own URLs (`VELA_APP` in `core.js`: `vela://`, `vela://checkin`, `vela://progress`,
-  `vela://messages`).
+- **Her day, here or in the app.** Today's session, the daily check-in (the same
+  `companion_readiness` row the Vela app writes, through the app's own rules: `VelaCheckin`,
+  generated from `packages/shared checkin.ts`), "I'll rest today", the week and Progress all
+  work in the companion. Checking in in either place counts for both. For someone who has
+  the app, Today and the account menu open it (`VELA_APP` in `core.js`: `vela://`).
+- **Consent first, as in the app.** Before anything else, an athlete agrees to each item
+  separately against the current privacy policy (`js/consent.js`), with the app's own
+  items, version and rule (`VelaPrivacy`, generated from `packages/shared privacy.ts`),
+  recorded by the same `record_consent` function. Agreeing in either place covers both; an
+  older agreement brings the "what's new" review. The account menu's **Your data** exports
+  everything (`export_my_data`) or deletes the account (`delete_my_account`, typed DELETE).
 - **One way to reach the coach, the coach's choice.** She picks it in portal Settings
   (`profiles.contact_channel`): messages in the Vela app, or her WhatsApp
   (`profiles.whatsapp_url`). The companion follows it through the app's own rules
@@ -79,16 +87,18 @@ No build step and no framework: scripts load in order with `<script>` tags and t
 functions are globals.
 
 - `index.html` is only the shell: header and account menu, sign-in (`js/signin.js`), the
-  "not an athlete" and "couldn't reach Vela" screens, one empty `<section>` per tab
+  "not an athlete", consent (`js/consent.js`) and "couldn't reach Vela" screens, one empty `<section>` per tab
   (`#today`, `#fuel`, `#strength`, `#library`) and the tab bar.
 - Load order: supabase-js → `js/config.js` → `js/supabaseClient.js` → `js/contact.js` →
-  `js/core.js` → `js/data.js` and `js/data-*.js` → `js/auth.js` → the four tab files →
+  `js/core.js` → `js/hrv-guidance.js`, `js/checkin.js`, `js/privacy.js` → `js/data.js` and
+  `js/data-*.js` → `js/auth.js` → `js/consent.js` → the four tab files →
   `js/signin.js`; the shell boots on `DOMContentLoaded`. A top-level `const` with the same
   name in two files stops the later file, so module-private names carry a prefix (`_fuel…`,
   `td…`, `lib…`).
-- `js/contact.js` is GENERATED: the Vela app's rules for reaching the coach
-  (`packages/shared/src/contact.ts`), transpiled by `apps/web/scripts/copy-companion.mjs` on
-  every dev and build run. Change the source, never this file.
+- `js/hrv-guidance.js`, `js/checkin.js`, `js/contact.js` and `js/privacy.js` are
+  GENERATED: the Vela app's own rules (`packages/shared/src/hrvGuidance.ts`, `checkin.ts`,
+  `contact.ts`, `privacy.ts`), transpiled by `apps/web/scripts/copy-companion.mjs` on every
+  dev and build run. Change the source, never these files.
 - `js/core.js` holds the shared helpers and the shell: `esc`, local-date helpers, who she
   is (`firstName()`, `coachName()`, `coachWhatsApp()`, `coachInApp()`, `showCalories()`),
   the Vela app's links (`VELA_APP`), the exercise library (`exerciseLibrary()`, `exMatch()`),
@@ -100,11 +110,11 @@ functions are globals.
   `initToday(el)` etc., with their styles in `css/today.css`, `fuel.css`, … .
 
 - `nutrition.html` is its own page (`js/nutrition.js`, `css/nutrition.css`), opened from
-  Fuel. It loads `contact.js`, `core.js`, `data.js` and `auth.js` like the shell, but core.js
+  Fuel and Today. It loads `contact.js`, `core.js`, `data.js` and `auth.js` like the shell, but core.js
   doesn't boot there. Her answers stay on the phone (`vela-nutrition-v2`); Fuel reads that
   key for "Last done". The only write is `shareNutritionResults()`, when she taps Share.
 - Every Supabase call is a named async function in `js/data.js` (shared reads) or
-  `js/data-<tab>.js` (Fuel, Strength), and throws when Vela can't be reached, so "couldn't load" and "there
+  `js/data-<tab>.js` (Today, Fuel, Strength, Library), and throws when Vela can't be reached, so "couldn't load" and "there
   is nothing" never look the same. `styles.css` is the design system: type scale, spacing,
   three buttons, three cards, `.seg`, readiness colours.
 - `service-worker.js` keeps the shell working offline (bump `CACHE` and add the file to
