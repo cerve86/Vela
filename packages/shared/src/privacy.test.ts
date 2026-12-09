@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
+  CONSENT_ITEMS,
   PRIVACY_CHANGES,
   PRIVACY_POLICY_VERSION,
+  SIGN_UP_CONSENTS,
   changesSince,
   consentState,
   policyDate,
@@ -85,6 +87,15 @@ describe('changesSince', () => {
   it('has the current version at the top of the record', () => {
     assert.equal(PRIVACY_CHANGES[0]?.version, PRIVACY_POLICY_VERSION);
     assert.ok(changesSince('2026-08-01').length > 0);
+  });
+});
+
+describe('CONSENT_ITEMS', () => {
+  it('asks for each sign-up consent once, in order', () => {
+    assert.deepEqual(
+      CONSENT_ITEMS.map((i) => i.type),
+      [...SIGN_UP_CONSENTS],
+    );
   });
 });
 

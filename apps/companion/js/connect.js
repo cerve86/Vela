@@ -180,7 +180,7 @@ function conStepMarkup(step) {
       const wellness = dev && dev.wellness !== false;
       const notes = [];
       if (dev && dev.kind === "ring") notes.push("Your " + esc(dev.label) + " sends your sleep, HRV and resting heart rate. Your runs come from the watch or app you run with: connect that here too if intervals.icu lists it.");
-      if (dev && dev.wellness === false) notes.push("Wahoo sends your workouts but takes no readings overnight.");
+      if (dev && dev.wellness === false) notes.push("Wahoo sends your workouts but takes no readings overnight. If you measure HRV another way, add it on Today.");
       notes.push("<b>Use Strava too?</b> Keep it. Just connect your " + (dev && dev.kind === "ring" ? "watch" : esc(name)) + " here as well: runs that reach intervals.icu only through Strava can't be passed on to Vela.");
       return '<h2 class="section-h3" id="conStepH" tabindex="-1">Connect your ' + esc(name) + " to intervals.icu</h2>" +
         '<ol class="con-list">' +
@@ -227,7 +227,7 @@ function conStepMarkup(step) {
 
     case "none":
       return '<h2 class="section-h3" id="conStepH" tabindex="-1">No watch? No problem</h2>' +
-        "<p>You don't need intervals.icu. The daily check-in in the Vela app is what matters most: your sleep, your legs, your energy and how your last session felt.</p>" +
+        "<p>You don't need intervals.icu. The daily check-in is what matters most, on Today or in the Vela app: your sleep, your legs, your energy and how your last session felt.</p>" +
         conNav(conToday);
   }
   return "";
@@ -239,8 +239,8 @@ function conDoneMarkup() {
   const set = _conStatus && _conStatus.state === "connected" && conStatusView(_conStatus).tone === "ok";
   return '<h2 class="section-h3" id="conStepH" tabindex="-1">' + (set ? "All set" : "Your part is done") + "</h2>" +
     (set
-      ? "<p>From tomorrow morning, the readings from your " + name + " reach Vela by themselves, for you and " + esc(conCoach()) + ". The daily check-in in the Vela app still matters most.</p>"
-      : "<p>Once " + esc(conCoach()) + " has linked you, the readings from your " + name + " reach Vela by themselves. Until then, the Vela app works as it always has.</p>") +
+      ? "<p>From tomorrow morning, the readings from your " + name + " appear on Today by themselves, for you and " + esc(conCoach()) + ". The four quick taps still matter most.</p>"
+      : "<p>Once " + esc(conCoach()) + " has linked you, the readings from your " + name + " appear on Today by themselves. Until then, Today works as it always has.</p>") +
     (_conWho.signedIn ? '<div class="con-livebox">' + conLiveMarkup() + "</div>" : "") +
     '<div class="con-nav con-nav-col">' + conToday +
     '<button type="button" class="btn-text" data-act="restart">Go through the steps again</button></div>';
