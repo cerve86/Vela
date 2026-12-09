@@ -152,9 +152,44 @@ async function tokenCall(cfg: StravaConfig, body: Record<string, string>): Promi
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ client_id: cfg.clientId, client_secret: cfg.clientSecret, ...body }),
   });
-  if (!res.ok)
-    throw new Error(`Strava token call failed: ${res.status} ${(await res.text()).slice(0, 200)}`);
+  if (!res.ok) throw await refused(res, 'token', true);
   return (await res.json()) as TokenResponse;
+}
+
+/**
+ * Said to her when Strava turns Vela away as an application, not her account.
+ *
+ * From mid-2026 Strava serves a Standard-tier application only while the account that
+ * owns it has a Strava subscription. When that lapses, connecting still works but every
+ * read answers 403 (the application's status "Inactive"), so she would otherwise see a
+ * bare "403" after doing everything right. Nothing she does changes it; the next
+ * successful sync reaches back to her last good one, so nothing is lost meanwhile.
+ */
+export const STRAVA_PAUSED =
+  "Strava has paused Vela's access to activities, so nothing can sync for now. It isn't anything on your side. Once it's back, Sync now brings in what you missed.";
+
+/**
+ * Strava's refusal, as a sentence she can act on. Every one of these reaches her: the
+ * Sync now alert and the Strava card both show the sync's error as it is.
+ *
+ * `tokenCall` marks the OAuth endpoint, where a revoked or unknown refresh token answers
+ * 400 rather than 401.
+ */
+export function stravaRefusal(status: number, body: string, tokenCall = false): string {
+  if (status === 403 && /limit of connected athletes/i.test(body))
+    return "Vela has reached Strava's limit on connected athletes. Your coach can raise it; until then nothing can sync.";
+  if (status === 403) return STRAVA_PAUSED;
+  if (status === 401 || (tokenCall && status === 400))
+    return 'Strava no longer lets Vela read your activities. Tap Disconnect, then connect again.';
+  if (status === 429) return 'Strava is busy right now. Try Sync now again in 15 minutes.';
+  return `Strava had a problem (${status}). Try Sync now again later.`;
+}
+
+/** Logs what Strava actually said, for us, and returns her sentence as the error. */
+async function refused(res: Response, what: string, tokenCall = false): Promise<Error> {
+  const body = await res.text().catch(() => '');
+  console.error(`[vela] strava ${what} call refused: ${res.status} ${body.slice(0, 300)}`);
+  return new Error(stravaRefusal(res.status, body, tokenCall));
 }
 
 export function exchangeCode(cfg: StravaConfig, code: string) {
@@ -214,7 +249,7 @@ export async function fetchActivity(
     headers: { Authorization: `Bearer ${accessToken}` },
   });
   if (res.status === 404) return null;
-  if (!res.ok) throw new Error(`Strava activity call failed: ${res.status}`);
+  if (!res.ok) throw await refused(res, 'activity');
   return (await res.json()) as StravaActivity;
 }
 
@@ -233,7 +268,7 @@ export async function fetchActivities(
     const res = await fetch(`${cfg.apiBase}/api/v3/athlete/activities?${params}`, {
       headers: { Authorization: `Bearer ${accessToken}` },
     });
-    if (!res.ok) throw new Error(`Strava activities call failed: ${res.status}`);
+    if (!res.ok) throw await refused(res, 'activities');
     const batch = (await res.json()) as StravaActivity[];
     all.push(...batch);
     if (batch.length < 100) break;

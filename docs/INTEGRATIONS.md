@@ -48,6 +48,14 @@ Cadence is shown in steps per minute (both feet); Strava stores one foot's count
    connected athletes against it and refuses the next one in the app, in words, before
    she leaves for Strava; **Settings** in the portal shows the slots used.
 
+5. Keep the **owner's Strava subscription** active. Since mid-2026 Strava serves a
+   Standard-tier API application only while the account that owns it subscribes to
+   Strava (the API settings page says so in a banner); the Extended Access tier is
+   exempt. When it lapses, connecting still works but every read answers 403, and the
+   athlete sees "Strava has paused Vela's access to activities…" (`STRAVA_PAUSED`). The
+   raw answer is in the portal's logs as `[vela] strava … call refused`. Once access is
+   back, _Sync now_ reaches back to her last good sync, so nothing is lost.
+
 Strava's brand guidelines ask that the connect button reads "Connect with Strava" in
 Strava orange and that displayed data is attributed; the app says "via Strava" on every
 activity card. Before a public release, replace the text button with Strava's official
